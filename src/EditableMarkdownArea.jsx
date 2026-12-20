@@ -11,6 +11,8 @@ import remarkGfm from "remark-gfm";
 import styled from "@emotion/styled";
 import TextareaAutosize from "react-textarea-autosize";
 import { appendChecklistItem, toggleTaskCheckbox } from "./markdownUtils";
+import { applyMarkdownAction } from "./markdownToolbar";
+import { MarkdownToolbar } from "./MarkdownToolbar";
 import { useChecklistDrag } from "./checklistDragContext";
 import {
   COARSE_POINTER,
@@ -121,6 +123,8 @@ export const EditableMarkdownArea = forwardRef(function EditableMarkdownArea(
   // Prevent the synthesized click (often on the previous section's markdown
   // after layout shift) from immediately re-entering edit mode.
   const suppressEnterEditUntilRef = useRef(0);
+  // Restore selection after a toolbar action updates the controlled value.
+  const pendingSelectionRef = useRef(null);
   const checklistDrag = useChecklistDrag();
 
   draftRef.current = draft;
@@ -148,6 +152,15 @@ export const EditableMarkdownArea = forwardRef(function EditableMarkdownArea(
       focusTextareaAtEnd();
     }
   }, [viewMarkdownMode]);
+
+  useLayoutEffect(() => {
+    const pending = pendingSelectionRef.current;
+    const node = textareaRef.current;
+    if (!pending || !node) return;
+    pendingSelectionRef.current = null;
+    node.focus({ preventScroll: true });
+    node.setSelectionRange(pending.selectionStart, pending.selectionEnd);
+  }, [draft]);
 
   // Keep the focused editor visible while the iOS keyboard animates
   // (visualViewport height/offset changes).
@@ -362,6 +375,29 @@ export const EditableMarkdownArea = forwardRef(function EditableMarkdownArea(
     checklistDrag.startDrag(sectionId, taskIndex, preview);
   }
 
+  function handleToolbarAction(action) {
+    const node = textareaRef.current;
+    if (!node) return;
+
+    const next = applyMarkdownAction(action, {
+      value: draftRef.current,
+      selectionStart: node.selectionStart,
+      selectionEnd: node.selectionEnd
+    });
+
+    pendingSelectionRef.current = {
+      selectionStart: next.selectionStart,
+      selectionEnd: next.selectionEnd
+    };
+    setDraft(next.value);
+    draftRef.current = next.value;
+
+    // Re-assert focus immediately so iOS does not dismiss the keyboard
+    // between pointerdown preventDefault and the layout effect.
+    node.focus({ preventScroll: true });
+    node.setSelectionRange(next.selectionStart, next.selectionEnd);
+  }
+
   if (viewMarkdownMode && (markdown === undefined || markdown === "")) {
     return (
       <NoContentPrompt
@@ -460,10 +496,17 @@ export const EditableMarkdownArea = forwardRef(function EditableMarkdownArea(
     );
   }
 
+  const editorFieldId = `nb-markdown-editor-${sectionId ?? "active"}`;
+
   return (
-    <div ref={editorRef}>
+    <div ref={editorRef} data-markdown-editor="">
+      <MarkdownToolbar
+        aria-controls={editorFieldId}
+        onAction={handleToolbarAction}
+      />
       <EditModeTextArea
         ref={textareaRef}
+        id={editorFieldId}
         value={draft}
         aria-label="Edit markdown"
         onChange={(event) => setDraft(event.target.value)}
