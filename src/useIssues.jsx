@@ -115,6 +115,22 @@ export function reducer(state, action) {
       }));
     }
 
+    case "UPDATE_SECTIONS_MARKDOWN": {
+      const { issueId, updates } = action.payload;
+      if (!Array.isArray(updates) || updates.length === 0) return state;
+      const byId = new Map(
+        updates.map((entry) => [entry.sectionId, entry.description])
+      );
+      return updateIssueInState(state, issueId, (issue) => ({
+        ...issue,
+        groups: issue.groups.map((section) =>
+          byId.has(section.id)
+            ? { ...section, description: byId.get(section.id) }
+            : section
+        )
+      }));
+    }
+
     case "REORDER_SECTIONS": {
       const { issueId, sourceIndex, destinationIndex } = action.payload;
       if (

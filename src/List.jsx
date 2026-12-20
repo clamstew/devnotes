@@ -1,8 +1,15 @@
+import { useCallback, useRef } from "react";
 import styled from "@emotion/styled";
 import { DragDropContext, Droppable, Draggable } from "@hello-pangea/dnd";
 import TextareaAutosize from "react-textarea-autosize";
 import { useIssues } from "./useIssues";
 import { EditableMarkdownArea } from "./EditableMarkdownArea";
+import { ChecklistDragProvider } from "./checklistDragContext";
+import {
+  appendChecklistItem,
+  moveChecklistItem,
+  reorderChecklistItems
+} from "./markdownUtils";
 
 const MainWrapper = styled.div({
   textAlign: "left",
@@ -66,10 +73,18 @@ const SectionHeading = styled.h3({
   userSelect: "none",
   display: "flex",
   alignItems: "center",
-  gap: 10,
+  gap: 8,
   margin: "0 0 0.55rem",
   fontSize: 17,
-  fontWeight: 650,
+  fontWeight: 650
+});
+
+const SectionDragRegion = styled.span({
+  display: "inline-flex",
+  alignItems: "center",
+  gap: 10,
+  minWidth: 0,
+  flex: 1,
   cursor: "grab"
 });
 
@@ -80,11 +95,103 @@ const DragHandle = styled.span({
   cursor: "grab"
 });
 
+const QuickAddChecklistButton = styled.button({
+  flexShrink: 0,
+  width: 28,
+  height: 28,
+  display: "inline-flex",
+  alignItems: "center",
+  justifyContent: "center",
+  marginLeft: 2,
+  padding: 0,
+  borderRadius: "var(--nb-radius-sm)",
+  border: "1px solid transparent",
+  background: "transparent",
+  color: "var(--nb-text-muted)",
+  fontSize: 18,
+  fontWeight: 600,
+  lineHeight: 1,
+  cursor: "pointer",
+  transition:
+    "background 120ms ease, border-color 120ms ease, color 120ms ease",
+  ":hover": {
+    background: "var(--nb-accent-soft)",
+    borderColor: "var(--nb-border)",
+    color: "var(--nb-text)"
+  },
+  ":focus-visible": {
+    outline: "none",
+    boxShadow: "var(--nb-focus)"
+  }
+});
+
 export function ListOfLists() {
   const [issuesState, dispatch] = useIssues();
+  const editorRefs = useRef({});
   const activeIssueId = issuesState?.activeIssueId;
   const activeIssue = issuesState?.issues?.find(
     (issue) => issue.id === activeIssueId
+  );
+
+  const updateSectionMarkdown = useCallback(
+    (sectionId, description) => {
+      dispatch({
+        type: "UPDATE_SECTION_MARKDOWN",
+        payload: {
+          issueId: activeIssueId,
+          sectionId,
+          description
+        }
+      });
+    },
+    [activeIssueId, dispatch]
+  );
+
+  const handleChecklistReorder = useCallback(
+    (sectionId, fromIndex, toIndex) => {
+      const section = activeIssue?.groups?.find(
+        (group) => group.id === sectionId
+      );
+      if (!section) return;
+      const next = reorderChecklistItems(
+        section.description ?? "",
+        fromIndex,
+        toIndex
+      );
+      if (next !== (section.description ?? "")) {
+        updateSectionMarkdown(sectionId, next);
+      }
+    },
+    [activeIssue, updateSectionMarkdown]
+  );
+
+  const handleChecklistMove = useCallback(
+    (fromSectionId, toSectionId, fromIndex, toIndex) => {
+      const groups = activeIssue?.groups;
+      if (!groups) return;
+      const source = groups.find((group) => group.id === fromSectionId);
+      const dest = groups.find((group) => group.id === toSectionId);
+      if (!source || !dest) return;
+
+      const { source: nextSource, dest: nextDest } = moveChecklistItem(
+        source.description ?? "",
+        dest.description ?? "",
+        fromIndex,
+        toIndex
+      );
+
+      dispatch({
+        type: "UPDATE_SECTIONS_MARKDOWN",
+        payload: {
+          issueId: activeIssueId,
+          updates: [
+            { sectionId: fromSectionId, description: nextSource },
+            { sectionId: toSectionId, description: nextDest }
+          ]
+        }
+      });
+    },
+    [activeIssue, activeIssueId, dispatch]
   );
 
   if (!activeIssue) return null;
@@ -121,6 +228,15 @@ export function ListOfLists() {
     });
   }
 
+  function handleQuickAddChecklist(event, section) {
+    event.preventDefault();
+    event.stopPropagation();
+
+    const next = appendChecklistItem(section.description ?? "");
+    updateSectionMarkdown(section.id, next);
+    editorRefs.current[section.id]?.enterEditMode(next);
+  }
+
   return (
     <MainWrapper>
       <h2 style={{ margin: "0 0 0.35rem" }}>
@@ -142,52 +258,78 @@ export function ListOfLists() {
 
       {activeIssue.groups.length > 0 ? <Divider /> : null}
 
-      <DragDropContext onDragEnd={onDragEnd}>
-        <Droppable droppableId={`sections-${activeIssueId}`}>
-          {(provided) => (
-            <div ref={provided.innerRef} {...provided.droppableProps}>
-              {activeIssue.groups.map((group, idx) => (
-                <Draggable
-                  draggableId={group.id}
-                  index={idx}
-                  key={group.id}
-                >
-                  {(dragProvided, snapshot) => (
-                    <SectionBlock
-                      ref={dragProvided.innerRef}
-                      {...dragProvided.draggableProps}
-                      $isDragging={snapshot.isDragging}
-                    >
-                      <SectionHeading {...dragProvided.dragHandleProps}>
-                        <DragHandle aria-hidden="true">⠿</DragHandle>
-                        <span aria-hidden="true">{group.icon}</span>
-                        <span>{group.title}</span>
-                      </SectionHeading>
-                      <EditableMarkdownArea
-                        markdown={group.description}
-                        onChange={(description) => {
-                          dispatch({
-                            type: "UPDATE_SECTION_MARKDOWN",
-                            payload: {
-                              issueId: activeIssueId,
-                              sectionId: group.id,
-                              description
+      <ChecklistDragProvider
+        onReorder={handleChecklistReorder}
+        onMove={handleChecklistMove}
+      >
+        <DragDropContext onDragEnd={onDragEnd}>
+          <Droppable droppableId={`sections-${activeIssueId}`}>
+            {(provided) => (
+              <div ref={provided.innerRef} {...provided.droppableProps}>
+                {activeIssue.groups.map((group, idx) => (
+                  <Draggable
+                    draggableId={group.id}
+                    index={idx}
+                    key={group.id}
+                  >
+                    {(dragProvided, snapshot) => (
+                      <SectionBlock
+                        ref={dragProvided.innerRef}
+                        {...dragProvided.draggableProps}
+                        $isDragging={snapshot.isDragging}
+                      >
+                        <SectionHeading>
+                          <SectionDragRegion
+                            {...dragProvided.dragHandleProps}
+                          >
+                            <DragHandle aria-hidden="true">⠿</DragHandle>
+                            <span aria-hidden="true">{group.icon}</span>
+                            <span>{group.title}</span>
+                          </SectionDragRegion>
+                          <QuickAddChecklistButton
+                            type="button"
+                            aria-label={`Add checklist item to ${group.title}`}
+                            title="Add checklist item"
+                            onMouseDown={(event) => {
+                              // Keep section drag / title interactions from
+                              // stealing the click.
+                              event.preventDefault();
+                              event.stopPropagation();
+                            }}
+                            onClick={(event) =>
+                              handleQuickAddChecklist(event, group)
                             }
-                          });
-                        }}
-                      />
-                      {idx < activeIssue.groups.length - 1 ? (
-                        <Divider />
-                      ) : null}
-                    </SectionBlock>
-                  )}
-                </Draggable>
-              ))}
-              {provided.placeholder}
-            </div>
-          )}
-        </Droppable>
-      </DragDropContext>
+                          >
+                            +
+                          </QuickAddChecklistButton>
+                        </SectionHeading>
+                        <EditableMarkdownArea
+                          ref={(node) => {
+                            if (node) {
+                              editorRefs.current[group.id] = node;
+                            } else {
+                              delete editorRefs.current[group.id];
+                            }
+                          }}
+                          sectionId={group.id}
+                          markdown={group.description}
+                          onChange={(description) => {
+                            updateSectionMarkdown(group.id, description);
+                          }}
+                        />
+                        {idx < activeIssue.groups.length - 1 ? (
+                          <Divider />
+                        ) : null}
+                      </SectionBlock>
+                    )}
+                  </Draggable>
+                ))}
+                {provided.placeholder}
+              </div>
+            )}
+          </Droppable>
+        </DragDropContext>
+      </ChecklistDragProvider>
     </MainWrapper>
   );
 }
