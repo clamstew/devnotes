@@ -6,6 +6,7 @@ import TextareaAutosize from "react-textarea-autosize";
 import { useIssues } from "./useIssues";
 import { EditableMarkdownArea } from "./EditableMarkdownArea";
 import { ChecklistDragProvider } from "./checklistDragContext";
+import { EmojiPicker } from "./EmojiPicker";
 import {
   appendChecklistItem,
   moveChecklistItem,
@@ -105,17 +106,20 @@ const SectionHeading = styled.h3({
   }
 });
 
-const SectionDragRegion = styled.span({
-  display: "inline-flex",
-  alignItems: "center",
-  gap: 10,
+const SectionTitleText = styled.span({
   minWidth: 0,
   flex: 1,
+  overflow: "hidden",
+  textOverflow: "ellipsis",
+  whiteSpace: "nowrap",
+  // Title also starts a section drag (same handle props as ⠿) so desktop
+  // users are not limited to the compact grip.
   cursor: "grab",
-  // Section DnD needs none so the drag library can take over.
   touchAction: "none",
   [COARSE_POINTER]: {
     minHeight: 44,
+    display: "inline-flex",
+    alignItems: "center",
     padding: "4px 0"
   }
 });
@@ -189,6 +193,20 @@ export function ListOfLists() {
           issueId: activeIssueId,
           sectionId,
           description
+        }
+      });
+    },
+    [activeIssueId, dispatch]
+  );
+
+  const updateSectionIcon = useCallback(
+    (sectionId, icon) => {
+      dispatch({
+        type: "UPDATE_SECTION_ICON",
+        payload: {
+          issueId: activeIssueId,
+          sectionId,
+          icon
         }
       });
     },
@@ -357,13 +375,29 @@ export function ListOfLists() {
                         $isDragging={snapshot.isDragging}
                       >
                         <SectionHeading>
-                          <SectionDragRegion
+                          {/*
+                            Emoji sits between ⠿ and the title but is NOT a
+                            drag-handle target, so taps never start a reorder.
+                            ⠿ and the title share the same dragHandleProps.
+                          */}
+                          <DragHandle
+                            aria-hidden="true"
                             {...dragProvided.dragHandleProps}
                           >
-                            <DragHandle aria-hidden="true">⠿</DragHandle>
-                            <span aria-hidden="true">{group.icon}</span>
-                            <span>{group.title}</span>
-                          </SectionDragRegion>
+                            ⠿
+                          </DragHandle>
+                          <EmojiPicker
+                            value={group.icon}
+                            aria-label={`Change emoji for ${group.title}`}
+                            onChange={(icon) =>
+                              updateSectionIcon(group.id, icon)
+                            }
+                          />
+                          <SectionTitleText
+                            {...dragProvided.dragHandleProps}
+                          >
+                            {group.title}
+                          </SectionTitleText>
                           <QuickAddChecklistButton
                             type="button"
                             data-section-quick-add={group.id}

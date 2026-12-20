@@ -115,6 +115,17 @@ export function reducer(state, action) {
       }));
     }
 
+    case "UPDATE_SECTION_ICON": {
+      const { issueId, sectionId, icon } = action.payload;
+      if (typeof icon !== "string" || icon.length === 0) return state;
+      return updateIssueInState(state, issueId, (issue) => ({
+        ...issue,
+        groups: issue.groups.map((section) =>
+          section.id === sectionId ? { ...section, icon } : section
+        )
+      }));
+    }
+
     case "UPDATE_SECTIONS_MARKDOWN": {
       const { issueId, updates } = action.payload;
       if (!Array.isArray(updates) || updates.length === 0) return state;
