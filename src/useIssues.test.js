@@ -107,6 +107,38 @@ describe("useIssues reducer", () => {
     expect(groups[1].description).toBe("- [x] right");
   });
 
+  it("updates a section icon without touching markdown", () => {
+    const state = workspaceWithTwoIssues();
+    const issue = state.issues[0];
+    const section = issue.groups[0];
+
+    const next = reducer(state, {
+      type: "UPDATE_SECTION_ICON",
+      payload: {
+        issueId: issue.id,
+        sectionId: section.id,
+        icon: "🚀"
+      }
+    });
+
+    const updated = next.issues.find((entry) => entry.id === issue.id).groups[0];
+    expect(updated.icon).toBe("🚀");
+    expect(updated.description).toBe(section.description);
+    expect(updated.title).toBe(section.title);
+
+    const ignored = reducer(next, {
+      type: "UPDATE_SECTION_ICON",
+      payload: {
+        issueId: issue.id,
+        sectionId: section.id,
+        icon: ""
+      }
+    });
+    expect(
+      ignored.issues.find((entry) => entry.id === issue.id).groups[0].icon
+    ).toBe("🚀");
+  });
+
   it("reorders sections and issue tabs", () => {
     const state = workspaceWithTwoIssues();
     const issueId = state.activeIssueId;

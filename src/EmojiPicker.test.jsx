@@ -1,0 +1,162 @@
+import { describe, expect, it, beforeEach, vi } from "vitest";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import {
+  EmojiPicker,
+  extractSingleEmoji,
+  filterEmojiGroups
+} from "./EmojiPicker";
+import { IssueDataProvider } from "./useIssues";
+import { ModalProvider } from "./useModals";
+import { ListOfLists } from "./List";
+import { createIssue, createSection } from "./sample-data";
+import { STORAGE_KEYS, loadWorkspace } from "./storage";
+
+describe("emoji catalog helpers", () => {
+  it("filters curated groups by keyword", () => {
+    const matches = filterEmojiGroups("agent");
+    const emojis = matches.flatMap((group) =>
+      group.emojis.map((entry) => entry.emoji)
+    );
+    expect(emojis).toEqual(expect.arrayContaining(["🤖", "🧠"]));
+    expect(emojis).not.toContain("🔴");
+  });
+
+  it("extracts a single custom emoji and rejects plain text", () => {
+    expect(extractSingleEmoji("🚀")).toBe("🚀");
+    expect(extractSingleEmoji("  ⚠️  ")).toBe("⚠️");
+    expect(extractSingleEmoji("abc")).toBeNull();
+    expect(extractSingleEmoji("🚀🎉")).toBeNull();
+    expect(extractSingleEmoji("")).toBeNull();
+  });
+});
+
+describe("EmojiPicker", () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+  });
+
+  it("opens on trigger click and closes via Escape", async () => {
+    render(<EmojiPicker value="🔴" onChange={() => {}} />);
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Change section emoji" })
+    );
+    expect(screen.getByTestId("emoji-picker-popover")).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByLabelText("Search emoji")).toHaveFocus();
+    });
+
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.queryByTestId("emoji-picker-popover")).not.toBeInTheDocument();
+  });
+
+  it("closes when clicking outside the popover", () => {
+    render(<EmojiPicker value="🔴" onChange={() => {}} />);
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Change section emoji" })
+    );
+    expect(screen.getByTestId("emoji-picker-popover")).toBeInTheDocument();
+
+    fireEvent.pointerDown(screen.getByTestId("emoji-picker-backdrop"));
+    expect(screen.queryByTestId("emoji-picker-popover")).not.toBeInTheDocument();
+  });
+
+  it("selects a curated emoji and closes", () => {
+    const onChange = vi.fn();
+    render(<EmojiPicker value="🔴" onChange={onChange} />);
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Change section emoji" })
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Use 🚀" }));
+
+    expect(onChange).toHaveBeenCalledWith("🚀");
+    expect(screen.queryByTestId("emoji-picker-popover")).not.toBeInTheDocument();
+  });
+
+  it("filters the grid and accepts a custom emoji", () => {
+    const onChange = vi.fn();
+    render(<EmojiPicker value="🔴" onChange={onChange} />);
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Change section emoji" })
+    );
+
+    fireEvent.change(screen.getByLabelText("Search emoji"), {
+      target: { value: "bug" }
+    });
+
+    const popover = screen.getByTestId("emoji-picker-popover");
+    expect(within(popover).getByRole("button", { name: "Use 🐛" })).toBeInTheDocument();
+    expect(
+      within(popover).queryByRole("button", { name: "Use 🚀" })
+    ).not.toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText("Custom emoji"), {
+      target: { value: "🌈" }
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Use" }));
+
+    expect(onChange).toHaveBeenCalledWith("🌈");
+  });
+});
+
+function renderList(workspace) {
+  return render(
+    <IssueDataProvider initialState={workspace}>
+      <ModalProvider>
+        <ListOfLists />
+      </ModalProvider>
+    </IssueDataProvider>
+  );
+}
+
+function workspaceWithSection(icon = "🔴") {
+  const issue = createIssue({
+    id: "issue-1",
+    title: "CLA-123",
+    order: 0,
+    groups: [
+      createSection({
+        id: "section-a",
+        title: "Do Next",
+        icon,
+        description: "- [ ] alpha"
+      })
+    ]
+  });
+  return {
+    issues: [issue],
+    activeIssueId: issue.id
+  };
+}
+
+describe("section emoji picker persistence", () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+  });
+
+  it("updates a section emoji and persists it to localStorage", () => {
+    renderList(workspaceWithSection("🔴"));
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Change emoji for Do Next" })
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Use 🎯" }));
+
+    expect(
+      screen.getByRole("button", { name: "Change emoji for Do Next" })
+    ).toHaveTextContent("🎯");
+
+    // IssueDataProvider persists on state change (skips only the first mount write
+    // of the bootstrap state, then writes every subsequent change).
+    act(() => {
+      // Flush any pending effects from the icon update.
+    });
+
+    const stored = loadWorkspace();
+    expect(stored?.issues?.[0]?.groups?.[0]?.icon).toBe("🎯");
+    expect(window.localStorage.getItem(STORAGE_KEYS.workspace)).toContain("🎯");
+  });
+});
