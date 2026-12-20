@@ -1,4 +1,5 @@
 import styled from "@emotion/styled";
+import { COARSE_POINTER } from "./mobileUi";
 
 const StyledButton = styled.button((props) => {
   const styles = {
@@ -10,6 +11,7 @@ const StyledButton = styled.button((props) => {
     cursor: "pointer",
     padding: "0.55rem 0.9rem",
     border: "1px solid var(--nb-border)",
+    touchAction: "manipulation",
     transition: "background 120ms ease, border-color 120ms ease, transform 80ms ease",
     ":hover": {
       background: "var(--nb-border)"
@@ -20,6 +22,10 @@ const StyledButton = styled.button((props) => {
     ":focus-visible": {
       outline: "none",
       boxShadow: "var(--nb-focus)"
+    },
+    [COARSE_POINTER]: {
+      minHeight: 44,
+      padding: "0.7rem 1rem"
     }
   };
 

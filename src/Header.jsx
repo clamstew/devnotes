@@ -5,6 +5,7 @@ import { useModals } from "./useModals";
 import { useIssues } from "./useIssues";
 import { useTheme } from "./themeContext";
 import { downloadWorkspaceJson } from "./exportImport";
+import { COARSE_POINTER, coarseMinTapTarget } from "./mobileUi";
 
 const HeaderWrapper = styled.header({
   position: "sticky",
@@ -14,7 +15,10 @@ const HeaderWrapper = styled.header({
   alignItems: "center",
   justifyContent: "space-between",
   gap: 12,
-  padding: "0.65rem 1rem",
+  paddingTop: "calc(0.65rem + env(safe-area-inset-top, 0px))",
+  paddingBottom: "0.65rem",
+  paddingLeft: "calc(1rem + env(safe-area-inset-left, 0px))",
+  paddingRight: "calc(1rem + env(safe-area-inset-right, 0px))",
   background: "color-mix(in srgb, var(--nb-header) 88%, transparent)",
   backdropFilter: "blur(10px)",
   borderBottom: "1px solid var(--nb-border)"
@@ -52,7 +56,10 @@ const Actions = styled.div({
   display: "flex",
   alignItems: "center",
   gap: 6,
-  flexShrink: 0
+  flexShrink: 0,
+  [COARSE_POINTER]: {
+    gap: 8
+  }
 });
 
 const IconButton = styled.button({
@@ -66,6 +73,7 @@ const IconButton = styled.button({
   background: "var(--nb-surface)",
   color: "var(--nb-text-muted)",
   cursor: "pointer",
+  touchAction: "manipulation",
   transition: "background 120ms ease, color 120ms ease, border-color 120ms ease",
   ":hover": {
     color: "var(--nb-text)",
@@ -75,7 +83,8 @@ const IconButton = styled.button({
   ":focus-visible": {
     outline: "none",
     boxShadow: "var(--nb-focus)"
-  }
+  },
+  ...coarseMinTapTarget(44)
 });
 
 export function Header() {

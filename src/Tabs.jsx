@@ -2,13 +2,20 @@ import styled from "@emotion/styled";
 import { DragDropContext, Droppable, Draggable } from "@hello-pangea/dnd";
 import { IoMdCloseCircleOutline } from "react-icons/io";
 import { useIssues } from "./useIssues";
+import { COARSE_POINTER, coarseMinTapTarget } from "./mobileUi";
 
 const TabsWrapper = styled.div({
   margin: "0 10px",
   display: "flex",
   alignItems: "stretch",
   gap: 0,
-  overflowX: "auto"
+  overflowX: "auto",
+  overflowY: "hidden",
+  WebkitOverflowScrolling: "touch",
+  overscrollBehaviorX: "contain",
+  scrollbarWidth: "thin",
+  // Keep the add button reachable while tabs scroll horizontally.
+  paddingBottom: 2
 });
 
 const IssueTabWrapper = styled.div((props) => ({
@@ -30,6 +37,7 @@ const IssueTabWrapper = styled.div((props) => ({
   transition: "background 120ms ease, border-color 120ms ease",
   position: "relative",
   top: 1,
+  touchAction: "manipulation",
   ":hover": {
     background: props.isActive
       ? "var(--nb-tab-active)"
@@ -43,6 +51,15 @@ const IssueTabWrapper = styled.div((props) => ({
   ":hover .nb-tab-close, :focus-within .nb-tab-close": {
     opacity: 1,
     pointerEvents: "auto"
+  },
+  [COARSE_POINTER]: {
+    minHeight: 44,
+    padding: "0.55rem 0.7rem 0.55rem 0.9rem",
+    // Always show close on touch — hover is unreliable.
+    "& .nb-tab-close": {
+      opacity: 1,
+      pointerEvents: "auto"
+    }
   }
 }));
 
@@ -64,6 +81,8 @@ const AddNewIssueButton = styled.button({
   lineHeight: 1,
   position: "relative",
   top: 1,
+  flexShrink: 0,
+  touchAction: "manipulation",
   ":hover": {
     background: "var(--nb-surface-hover)",
     color: "var(--nb-text)"
@@ -71,18 +90,42 @@ const AddNewIssueButton = styled.button({
   ":focus-visible": {
     outline: "none",
     boxShadow: "var(--nb-focus)"
-  }
+  },
+  ...coarseMinTapTarget(44)
 });
 
-const CloseIconStyled = styled(IoMdCloseCircleOutline)({
-  marginLeft: 6,
-  width: 15,
-  height: 15,
-  display: "inline-block",
-  cursor: "pointer",
+const CloseTabButton = styled.button({
+  display: "inline-flex",
+  alignItems: "center",
+  justifyContent: "center",
+  marginLeft: 4,
+  width: 22,
+  height: 22,
+  padding: 0,
+  border: "none",
+  borderRadius: "999px",
+  background: "transparent",
   color: "var(--nb-text-faint)",
+  cursor: "pointer",
+  touchAction: "manipulation",
+  flexShrink: 0,
   ":hover": {
     color: "var(--nb-danger)"
+  },
+  ":focus-visible": {
+    outline: "none",
+    boxShadow: "var(--nb-focus)"
+  },
+  // Full 44×44 hit box; negative vertical margin keeps tab chrome compact.
+  [COARSE_POINTER]: {
+    width: 44,
+    height: 44,
+    minWidth: 44,
+    minHeight: 44,
+    marginTop: -10,
+    marginBottom: -10,
+    marginLeft: 0,
+    marginRight: -8
   }
 });
 
@@ -124,11 +167,14 @@ function IssueTab({ issueTabData, provided, isDragging }) {
       {truncated === ""
         ? "¯\\_(ツ)_/¯"
         : `${truncated}${useEllipses ? " …" : ""}`}
-      <CloseIconStyled
+      <CloseTabButton
+        type="button"
         className="nb-tab-close"
         onClick={closeTab}
         aria-label="Close issue tab"
-      />
+      >
+        <IoMdCloseCircleOutline size={15} aria-hidden="true" />
+      </CloseTabButton>
     </IssueTabWrapper>
   );
 }

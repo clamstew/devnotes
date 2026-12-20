@@ -63,10 +63,19 @@
   box-sizing: border-box;
 }
 
+html {
+  /* Prefer dynamic viewport units so iOS keyboard resize doesn't leave
+     awkward empty bands or clipped sticky chrome. */
+  min-height: 100%;
+  min-height: 100dvh;
+  overflow-x: hidden;
+}
+
 html,
 body,
 #root {
   min-height: 100%;
+  min-height: 100dvh;
 }
 
 body {
@@ -87,12 +96,37 @@ body {
   color: var(--nb-text);
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
+  overflow-x: hidden;
+  /* Notch / home-indicator safe areas (paired with viewport-fit=cover). */
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
 }
 
 button,
 input,
 textarea {
   font: inherit;
+}
+
+/*
+ * iOS Safari auto-zooms focused text fields under 16px. Keep pinch-zoom
+ * enabled (no maximum-scale). Prefer component-level font-size >= 16px;
+ * this low-specificity fallback only applies when a field inherits a
+ * smaller size (do not use attribute selectors here — they beat Emotion
+ * classes and would shrink display titles).
+ */
+input,
+textarea {
+  font-size: inherit;
+}
+
+/* Avoid accidental double-tap zoom on rapid control taps; drag handles
+   keep `touch-action: none` below. */
+button,
+[role="button"],
+a,
+summary {
+  touch-action: manipulation;
 }
 
 a {
@@ -181,6 +215,7 @@ a {
   letter-spacing: 1px;
   line-height: 1;
   cursor: grab;
+  /* Preserve pan/zoom suppression for drag; do not use manipulation here. */
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
@@ -207,14 +242,27 @@ a {
   line-height: 1.45;
 }
 
+.nb-checklist-checkbox {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  margin: -0.15rem 0 0;
+  touch-action: manipulation;
+}
+
 .nb-markdown li.task-list-item input[type="checkbox"],
-.nb-markdown .nb-checklist-body > input[type="checkbox"] {
-  margin: 0.2rem 0 0;
+.nb-markdown .nb-checklist-body > input[type="checkbox"],
+.nb-checklist-checkbox > input[type="checkbox"] {
+  margin: 0;
   width: 1.05rem;
   height: 1.05rem;
   accent-color: var(--nb-accent);
   cursor: pointer;
   flex-shrink: 0;
+  touch-action: manipulation;
 }
 
 .nb-checklist-drop-active {
@@ -225,8 +273,8 @@ a {
 
 .nb-toast {
   position: fixed;
-  right: 1rem;
-  bottom: 1rem;
+  right: max(1rem, env(safe-area-inset-right, 0px));
+  bottom: max(1rem, env(safe-area-inset-bottom, 0px));
   z-index: 60;
   max-width: min(360px, calc(100vw - 2rem));
   padding: 0.85rem 1rem;
@@ -282,5 +330,42 @@ a {
 @media (max-width: 720px) {
   body {
     background: var(--nb-bg);
+  }
+}
+
+/* Touch-first ergonomics: keep desktop density, enlarge hit areas on phone. */
+@media (pointer: coarse), (max-width: 720px) {
+  .nb-checklist-handle {
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .nb-markdown li.task-list-item,
+  .nb-markdown li.nb-checklist-item {
+    gap: 0.25rem;
+    margin: 0.3rem 0;
+    padding: 0.2rem 0.2rem;
+  }
+
+  .nb-checklist-body {
+    padding-top: 0.2rem;
+    align-items: center;
+  }
+
+  .nb-checklist-checkbox {
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .nb-markdown li.task-list-item input[type="checkbox"],
+  .nb-markdown .nb-checklist-body > input[type="checkbox"],
+  .nb-checklist-checkbox > input[type="checkbox"] {
+    width: 1.25rem;
+    height: 1.25rem;
+    margin: 0;
   }
 }

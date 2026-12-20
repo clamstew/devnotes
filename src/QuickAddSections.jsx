@@ -1,6 +1,7 @@
 import styled from "@emotion/styled";
 import { useIssues } from "./useIssues";
 import { DEFAULT_SECTION_SUGGESTIONS } from "./sample-data";
+import { COARSE_POINTER } from "./mobileUi";
 
 const QuickAddListSectionsWrapper = styled.div({
   width: "100%",
@@ -38,6 +39,7 @@ const QuickAddItem = styled.button({
   border: "1px solid var(--nb-border)",
   fontSize: 13,
   fontWeight: 500,
+  touchAction: "manipulation",
   transition: "background 120ms ease, border-color 120ms ease, opacity 120ms ease",
   ":hover": {
     background: "var(--nb-surface-hover)",
@@ -46,6 +48,11 @@ const QuickAddItem = styled.button({
   ":focus-visible": {
     outline: "none",
     boxShadow: "var(--nb-focus)"
+  },
+  [COARSE_POINTER]: {
+    minHeight: 44,
+    padding: "0.55rem 0.85rem",
+    fontSize: 14
   }
 });
 

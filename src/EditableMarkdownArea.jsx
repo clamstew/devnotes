@@ -12,6 +12,13 @@ import styled from "@emotion/styled";
 import TextareaAutosize from "react-textarea-autosize";
 import { toggleTaskCheckbox } from "./markdownUtils";
 import { useChecklistDrag } from "./checklistDragContext";
+import {
+  COARSE_POINTER,
+  MIN_IOS_INPUT_FONT_PX,
+  restoreViewportAfterKeyboard,
+  scheduleFocusScroll,
+  scrollElementIntoVisualViewport
+} from "./mobileUi";
 
 const EditModeTextArea = styled(TextareaAutosize)({
   background: "var(--nb-input)",
@@ -23,7 +30,8 @@ const EditModeTextArea = styled(TextareaAutosize)({
   padding: 12,
   width: "100%",
   boxSizing: "border-box",
-  fontSize: 15,
+  /* >= 16px prevents iOS Safari focus auto-zoom. */
+  fontSize: MIN_IOS_INPUT_FONT_PX,
   lineHeight: 1.5,
   outline: "none",
   boxShadow: "var(--nb-focus)"
@@ -37,6 +45,9 @@ const MarkdownViewerWrapper = styled.div({
   transition: "background 120ms ease",
   ":hover": {
     background: "var(--nb-accent-soft)"
+  },
+  [COARSE_POINTER]: {
+    minHeight: 44
   }
 });
 
@@ -51,15 +62,26 @@ const NoContentPrompt = styled.div({
   fontSize: 12,
   border: "1px dashed var(--nb-border)",
   transition: "border-color 120ms ease, color 120ms ease",
+  touchAction: "manipulation",
   ":hover": {
     borderColor: "var(--nb-border-strong)",
     color: "var(--nb-text-muted)"
+  },
+  [COARSE_POINTER]: {
+    minHeight: 44,
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    fontSize: 14,
+    padding: "0.75rem 0.85rem"
   }
 });
 
 function isInteractiveTarget(target) {
   return Boolean(
-    target?.closest?.('input[type="checkbox"], .nb-checklist-handle')
+    target?.closest?.(
+      'input[type="checkbox"], .nb-checklist-checkbox, .nb-checklist-handle'
+    )
   );
 }
 
@@ -105,16 +127,37 @@ export const EditableMarkdownArea = forwardRef(function EditableMarkdownArea(
     const node = textareaRef.current;
     if (!node) return;
     const length = node.value.length;
-    node.focus();
+    node.focus({ preventScroll: true });
     node.setSelectionRange(length, length);
     node.scrollTop = node.scrollHeight;
-    node.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    scheduleFocusScroll(node);
   }
 
   useEffect(() => {
     if (!viewMarkdownMode && textareaRef.current) {
       focusTextareaAtEnd();
     }
+  }, [viewMarkdownMode]);
+
+  // Keep the focused editor visible while the iOS keyboard animates
+  // (visualViewport height/offset changes).
+  useEffect(() => {
+    if (viewMarkdownMode) return undefined;
+    const vv = window.visualViewport;
+    if (!vv) return undefined;
+
+    function handleViewportChange() {
+      const node = textareaRef.current;
+      if (!node || document.activeElement !== node) return;
+      scrollElementIntoVisualViewport(node, { behavior: "auto" });
+    }
+
+    vv.addEventListener("resize", handleViewportChange);
+    vv.addEventListener("scroll", handleViewportChange);
+    return () => {
+      vv.removeEventListener("resize", handleViewportChange);
+      vv.removeEventListener("scroll", handleViewportChange);
+    };
   }, [viewMarkdownMode]);
 
   useImperativeHandle(ref, () => ({
@@ -129,9 +172,9 @@ export const EditableMarkdownArea = forwardRef(function EditableMarkdownArea(
     }
   }));
 
-  // Commit draft before leaving edit mode on outside click.
-  // A capture-phase mousedown that only toggles view mode would unmount the
-  // textarea before blur can run, dropping unsaved edits.
+  // Commit draft before leaving edit mode on outside tap/click.
+  // Capture-phase pointerdown covers mouse + touch on iOS; committing here
+  // avoids unmounting the textarea before blur can persist edits.
   useEffect(() => {
     if (viewMarkdownMode) return undefined;
 
@@ -146,12 +189,14 @@ export const EditableMarkdownArea = forwardRef(function EditableMarkdownArea(
         skipNextBlurCommit.current = true;
         commitIfNeeded();
         setViewMarkdown(true);
+        // Defer until after keyboard dismissal settles.
+        window.setTimeout(() => restoreViewportAfterKeyboard(), 50);
       }
     }
 
-    document.addEventListener("mousedown", handlePointerDown, true);
+    document.addEventListener("pointerdown", handlePointerDown, true);
     return () => {
-      document.removeEventListener("mousedown", handlePointerDown, true);
+      document.removeEventListener("pointerdown", handlePointerDown, true);
     };
   }, [viewMarkdownMode]);
 
@@ -296,15 +341,17 @@ export const EditableMarkdownArea = forwardRef(function EditableMarkdownArea(
             input: ({ node, ...props }) => {
               if (props.type === "checkbox") {
                 return (
-                  <input
-                    {...props}
-                    disabled={false}
-                    onClick={(event) => event.stopPropagation()}
-                    onChange={(event) => {
-                      event.stopPropagation();
-                      handleTaskToggle(event.currentTarget);
-                    }}
-                  />
+                  <span className="nb-checklist-checkbox">
+                    <input
+                      {...props}
+                      disabled={false}
+                      onClick={(event) => event.stopPropagation()}
+                      onChange={(event) => {
+                        event.stopPropagation();
+                        handleTaskToggle(event.currentTarget);
+                      }}
+                    />
+                  </span>
                 );
               }
               return <input {...props} />;
@@ -334,10 +381,12 @@ export const EditableMarkdownArea = forwardRef(function EditableMarkdownArea(
         onBlur={() => {
           if (skipNextBlurCommit.current) {
             skipNextBlurCommit.current = false;
+            window.setTimeout(() => restoreViewportAfterKeyboard(), 50);
             return;
           }
           commitDraft();
           setViewMarkdown(true);
+          window.setTimeout(() => restoreViewportAfterKeyboard(), 50);
         }}
       />
     </div>

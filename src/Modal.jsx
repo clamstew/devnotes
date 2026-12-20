@@ -14,13 +14,22 @@ const Backdrop = styled.div({
   display: "flex",
   alignItems: "center",
   justifyContent: "center",
-  padding: 16
+  paddingTop: "max(16px, env(safe-area-inset-top, 0px))",
+  paddingRight: "max(16px, env(safe-area-inset-right, 0px))",
+  paddingBottom: "max(16px, env(safe-area-inset-bottom, 0px))",
+  paddingLeft: "max(16px, env(safe-area-inset-left, 0px))",
+  // Stay within the dynamic viewport when the keyboard is up.
+  maxHeight: "100dvh",
+  overflowY: "auto",
+  WebkitOverflowScrolling: "touch"
 });
 
 const ModalWrapper = styled.div({
   background: "var(--nb-surface)",
   color: "var(--nb-text)",
   width: "min(420px, 100%)",
+  maxHeight: "min(100%, 100dvh)",
+  overflowY: "auto",
   padding: "1.35rem 1.4rem 1.25rem",
   fontFamily: "var(--nb-font)",
   borderRadius: 12,

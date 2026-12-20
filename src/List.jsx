@@ -10,6 +10,12 @@ import {
   moveChecklistItem,
   reorderChecklistItems
 } from "./markdownUtils";
+import {
+  COARSE_POINTER,
+  coarseMinTapTarget,
+  restoreViewportAfterKeyboard,
+  scheduleFocusScroll
+} from "./mobileUi";
 
 const MainWrapper = styled.div({
   textAlign: "left",
@@ -19,7 +25,10 @@ const MainWrapper = styled.div({
   borderRadius: "0 var(--nb-radius) var(--nb-radius) var(--nb-radius)",
   margin: "0 10px",
   padding: "1.1rem 1.25rem 1.4rem",
-  boxShadow: "var(--nb-shadow)"
+  boxShadow: "var(--nb-shadow)",
+  [COARSE_POINTER]: {
+    padding: "1rem 1rem 1.25rem"
+  }
 });
 
 const TitleInput = styled.input({
@@ -33,8 +42,14 @@ const TitleInput = styled.input({
   letterSpacing: "-0.02em",
   outline: "none",
   padding: 0,
+  // Already well above the iOS 16px focus-zoom threshold.
+  minHeight: 36,
   "::placeholder": {
     color: "var(--nb-text-faint)"
+  },
+  [COARSE_POINTER]: {
+    minHeight: 44,
+    fontSize: 26
   }
 });
 
@@ -49,8 +64,14 @@ const DescriptionInput = styled(TextareaAutosize)({
   lineHeight: 1.45,
   outline: "none",
   marginTop: 4,
+  minHeight: 28,
   "::placeholder": {
     color: "var(--nb-text-faint)"
+  },
+  [COARSE_POINTER]: {
+    minHeight: 44,
+    paddingTop: 8,
+    paddingBottom: 8
   }
 });
 
@@ -76,7 +97,11 @@ const SectionHeading = styled.h3({
   gap: 8,
   margin: "0 0 0.55rem",
   fontSize: 17,
-  fontWeight: 650
+  fontWeight: 650,
+  [COARSE_POINTER]: {
+    gap: 4,
+    minHeight: 44
+  }
 });
 
 const SectionDragRegion = styled.span({
@@ -85,14 +110,34 @@ const SectionDragRegion = styled.span({
   gap: 10,
   minWidth: 0,
   flex: 1,
-  cursor: "grab"
+  cursor: "grab",
+  // Section DnD needs none so the drag library can take over.
+  touchAction: "none",
+  [COARSE_POINTER]: {
+    minHeight: 44,
+    padding: "4px 0"
+  }
 });
 
 const DragHandle = styled.span({
   color: "var(--nb-text-faint)",
   fontSize: 14,
   letterSpacing: 1,
-  cursor: "grab"
+  cursor: "grab",
+  display: "inline-flex",
+  alignItems: "center",
+  justifyContent: "center",
+  width: 20,
+  height: 20,
+  flexShrink: 0,
+  touchAction: "none",
+  [COARSE_POINTER]: {
+    width: 44,
+    height: 44,
+    minWidth: 44,
+    minHeight: 44,
+    marginLeft: -8
+  }
 });
 
 const QuickAddChecklistButton = styled.button({
@@ -112,6 +157,7 @@ const QuickAddChecklistButton = styled.button({
   fontWeight: 600,
   lineHeight: 1,
   cursor: "pointer",
+  touchAction: "manipulation",
   transition:
     "background 120ms ease, border-color 120ms ease, color 120ms ease",
   ":hover": {
@@ -122,7 +168,8 @@ const QuickAddChecklistButton = styled.button({
   ":focus-visible": {
     outline: "none",
     boxShadow: "var(--nb-focus)"
-  }
+  },
+  ...coarseMinTapTarget(44)
 });
 
 export function ListOfLists() {
@@ -216,6 +263,14 @@ export function ListOfLists() {
     });
   }
 
+  function handleFieldFocus(event) {
+    scheduleFocusScroll(event.currentTarget);
+  }
+
+  function handleFieldBlur() {
+    window.setTimeout(() => restoreViewportAfterKeyboard(), 50);
+  }
+
   function onDragEnd(result) {
     if (!result.destination) return;
     dispatch({
@@ -245,6 +300,8 @@ export function ListOfLists() {
           placeholder="Add a title ..."
           value={activeIssue.title}
           onChange={onChangeTitle}
+          onFocus={handleFieldFocus}
+          onBlur={handleFieldBlur}
           aria-label="Issue title"
         />
       </h2>
@@ -253,6 +310,8 @@ export function ListOfLists() {
         placeholder="Add a description ..."
         value={activeIssue.summary}
         onChange={onChangeDescription}
+        onFocus={handleFieldFocus}
+        onBlur={handleFieldBlur}
         aria-label="Issue description"
       />
 
