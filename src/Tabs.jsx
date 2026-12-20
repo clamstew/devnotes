@@ -1,0 +1,190 @@
+import styled from "@emotion/styled";
+import { DragDropContext, Droppable, Draggable } from "@hello-pangea/dnd";
+import { IoMdCloseCircleOutline } from "react-icons/io";
+import { useIssues } from "./useIssues";
+
+const TabsWrapper = styled.div({
+  margin: "0 10px",
+  display: "flex",
+  alignItems: "stretch",
+  gap: 0,
+  overflowX: "auto"
+});
+
+const IssueTabWrapper = styled.div((props) => ({
+  border: "1px solid var(--nb-border)",
+  borderBottom: props.isActive
+    ? "1px solid var(--nb-surface)"
+    : "1px solid var(--nb-border)",
+  background: props.isActive ? "var(--nb-tab-active)" : "var(--nb-tab)",
+  color: "var(--nb-text)",
+  fontWeight: 650,
+  display: "inline-flex",
+  alignItems: "center",
+  padding: "0.45rem 0.85rem",
+  marginRight: 4,
+  borderRadius: "var(--nb-radius-sm) var(--nb-radius-sm) 0 0",
+  cursor: props.isActive ? "grab" : "pointer",
+  userSelect: "none",
+  whiteSpace: "nowrap",
+  transition: "background 120ms ease, border-color 120ms ease",
+  position: "relative",
+  top: 1,
+  ":hover": {
+    background: props.isActive
+      ? "var(--nb-tab-active)"
+      : "var(--nb-surface-hover)"
+  },
+  "& .nb-tab-close": {
+    opacity: 0,
+    pointerEvents: "none",
+    transition: "opacity 120ms ease"
+  },
+  ":hover .nb-tab-close, :focus-within .nb-tab-close": {
+    opacity: 1,
+    pointerEvents: "auto"
+  }
+}));
+
+const AddNewIssueButton = styled.button({
+  border: "1px solid var(--nb-border)",
+  borderBottom: "1px solid var(--nb-border)",
+  display: "inline-flex",
+  alignItems: "center",
+  justifyContent: "center",
+  color: "var(--nb-text-muted)",
+  background: "var(--nb-tab)",
+  minWidth: 40,
+  padding: "0.45rem 0.85rem",
+  borderRadius: "var(--nb-radius-sm) var(--nb-radius-sm) 0 0",
+  cursor: "pointer",
+  userSelect: "none",
+  fontWeight: 700,
+  fontSize: 18,
+  lineHeight: 1,
+  position: "relative",
+  top: 1,
+  ":hover": {
+    background: "var(--nb-surface-hover)",
+    color: "var(--nb-text)"
+  },
+  ":focus-visible": {
+    outline: "none",
+    boxShadow: "var(--nb-focus)"
+  }
+});
+
+const CloseIconStyled = styled(IoMdCloseCircleOutline)({
+  marginLeft: 6,
+  width: 15,
+  height: 15,
+  display: "inline-block",
+  cursor: "pointer",
+  color: "var(--nb-text-faint)",
+  ":hover": {
+    color: "var(--nb-danger)"
+  }
+});
+
+function IssueTab({ issueTabData, provided, isDragging }) {
+  const [issuesState, dispatch] = useIssues();
+  const isActive = issueTabData.id === issuesState.activeIssueId;
+
+  const length = 16;
+  const title = issueTabData.title || "";
+  const truncated = title.substring(0, length);
+  const useEllipses = title.length > truncated.length;
+
+  function closeTab(event) {
+    event.preventDefault();
+    event.stopPropagation();
+    dispatch({
+      type: "REMOVE_ISSUE",
+      payload: { issueId: issueTabData.id }
+    });
+  }
+
+  return (
+    <IssueTabWrapper
+      ref={provided.innerRef}
+      {...provided.draggableProps}
+      {...provided.dragHandleProps}
+      isActive={isActive}
+      style={{
+        ...provided.draggableProps.style,
+        opacity: isDragging ? 0.85 : 1
+      }}
+      onClick={() => {
+        dispatch({
+          type: "SET_ACTIVE_ISSUE",
+          payload: { activeIssueId: issueTabData.id }
+        });
+      }}
+    >
+      {truncated === ""
+        ? "¯\\_(ツ)_/¯"
+        : `${truncated}${useEllipses ? " …" : ""}`}
+      <CloseIconStyled
+        className="nb-tab-close"
+        onClick={closeTab}
+        aria-label="Close issue tab"
+      />
+    </IssueTabWrapper>
+  );
+}
+
+export function IssueTabs() {
+  const [issuesState, dispatch] = useIssues();
+
+  function onDragEnd(result) {
+    if (!result.destination) return;
+    dispatch({
+      type: "REORDER_ISSUES",
+      payload: {
+        sourceIndex: result.source.index,
+        destinationIndex: result.destination.index
+      }
+    });
+  }
+
+  return (
+    <TabsWrapper>
+      <DragDropContext onDragEnd={onDragEnd}>
+        <Droppable droppableId="issue-tabs" direction="horizontal">
+          {(provided) => (
+            <div
+              ref={provided.innerRef}
+              {...provided.droppableProps}
+              style={{ display: "flex", alignItems: "stretch" }}
+            >
+              {issuesState.issues.map((issueTabData, index) => (
+                <Draggable
+                  draggableId={issueTabData.id}
+                  index={index}
+                  key={issueTabData.id}
+                >
+                  {(dragProvided, snapshot) => (
+                    <IssueTab
+                      issueTabData={issueTabData}
+                      provided={dragProvided}
+                      isDragging={snapshot.isDragging}
+                    />
+                  )}
+                </Draggable>
+              ))}
+              {provided.placeholder}
+            </div>
+          )}
+        </Droppable>
+      </DragDropContext>
+
+      <AddNewIssueButton
+        type="button"
+        aria-label="Add issue tab"
+        onClick={() => dispatch({ type: "ADD_ISSUE" })}
+      >
+        +
+      </AddNewIssueButton>
+    </TabsWrapper>
+  );
+}
