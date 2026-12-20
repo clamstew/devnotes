@@ -1,6 +1,6 @@
 import styled from "@emotion/styled";
 import { useIssues } from "./useIssues";
-import { DEFAULT_SECTION_SUGGESTIONS } from "./sample-data";
+import { getSectionSuggestionsForIssue } from "./templates";
 import { COARSE_POINTER } from "./mobileUi";
 
 const QuickAddListSectionsWrapper = styled.div({
@@ -67,7 +67,7 @@ export function QuickAddListSections() {
 
   if (!activeIssue) return null;
 
-  const unusedSuggestions = DEFAULT_SECTION_SUGGESTIONS.filter(
+  const unusedSuggestions = getSectionSuggestionsForIssue(activeIssue).filter(
     (suggestion) =>
       !activeIssue.groups.some((section) => section.title === suggestion.title)
   );

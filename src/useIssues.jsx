@@ -8,9 +8,11 @@ import React, {
 import { v4 as uuidv4 } from "uuid";
 import {
   createIssue,
+  createIssueFromTemplate,
   createSampleWorkspace,
   createSection
 } from "./sample-data";
+import { DEFAULT_TEMPLATE_ID } from "./templates";
 import { loadWorkspace, saveWorkspace } from "./storage";
 
 function sortByOrder(issues) {
@@ -67,11 +69,9 @@ export function reducer(state, action) {
         state.issues.length > 0
           ? Math.max(...state.issues.map((issue) => issue.order))
           : -1;
-      const newIssue = createIssue({
-        title: "New Issue",
-        order: lastOrder + 1,
-        summary: "Add some details about the issue ...",
-        groups: []
+      const templateId = action.payload?.templateId || DEFAULT_TEMPLATE_ID;
+      const newIssue = createIssueFromTemplate(templateId, {
+        order: lastOrder + 1
       });
       return {
         ...state,

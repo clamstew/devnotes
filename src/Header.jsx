@@ -1,10 +1,12 @@
+import { useEffect, useState } from "react";
 import styled from "@emotion/styled";
 import { BsTrashFill } from "react-icons/bs";
-import { FiDownload, FiMoon, FiSun } from "react-icons/fi";
+import { FiCheck, FiCopy, FiDownload, FiMoon, FiSun } from "react-icons/fi";
 import { useModals } from "./useModals";
 import { useIssues } from "./useIssues";
 import { useTheme } from "./themeContext";
 import { downloadWorkspaceJson } from "./exportImport";
+import { copyTextToClipboard, issueToMarkdown } from "./markdownExport";
 import { COARSE_POINTER, coarseMinTapTarget } from "./mobileUi";
 
 const HeaderWrapper = styled.header({
@@ -84,6 +86,10 @@ const IconButton = styled.button({
     outline: "none",
     boxShadow: "var(--nb-focus)"
   },
+  ":disabled": {
+    opacity: 0.45,
+    cursor: "not-allowed"
+  },
   ...coarseMinTapTarget(44)
 });
 
@@ -91,6 +97,17 @@ export function Header() {
   const [, modalDispatch] = useModals();
   const [issuesState] = useIssues();
   const { isDark, toggleTheme } = useTheme();
+  const [copied, setCopied] = useState(false);
+
+  const activeIssue = issuesState?.issues?.find(
+    (issue) => issue.id === issuesState.activeIssueId
+  );
+
+  useEffect(() => {
+    if (!copied) return undefined;
+    const timer = window.setTimeout(() => setCopied(false), 1600);
+    return () => window.clearTimeout(timer);
+  }, [copied]);
 
   function launchConfirmRemoveDataModal() {
     modalDispatch({ type: "SHOW_REMOVE_DATA_MODAL" });
@@ -117,6 +134,34 @@ export function Header() {
     }
   }
 
+  async function copyActiveIssueMarkdown() {
+    if (!activeIssue) {
+      modalDispatch({
+        type: "SHOW_TOAST",
+        payload: {
+          message: "No active issue to copy.",
+          tone: "error"
+        }
+      });
+      return;
+    }
+
+    const markdown = issueToMarkdown(activeIssue);
+    const result = await copyTextToClipboard(markdown);
+    if (!result.ok) {
+      modalDispatch({
+        type: "SHOW_TOAST",
+        payload: {
+          message: result.error || "Could not copy Markdown.",
+          tone: "error"
+        }
+      });
+      return;
+    }
+
+    setCopied(true);
+  }
+
   return (
     <HeaderWrapper>
       <Brand>
@@ -136,6 +181,15 @@ export function Header() {
           title={isDark ? "Light mode" : "Dark mode"}
         >
           {isDark ? <FiSun size={16} /> : <FiMoon size={16} />}
+        </IconButton>
+        <IconButton
+          type="button"
+          onClick={copyActiveIssueMarkdown}
+          aria-label={copied ? "Copied Markdown" : "Copy as Markdown"}
+          title={copied ? "Copied!" : "Copy as Markdown"}
+          disabled={!activeIssue}
+        >
+          {copied ? <FiCheck size={16} aria-hidden="true" /> : <FiCopy size={16} aria-hidden="true" />}
         </IconButton>
         <IconButton
           type="button"
