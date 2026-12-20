@@ -1,30 +1,36 @@
 {
   "name": "@clamstew/notes.build",
-  "version": "1.0.0",
-  "description": "I keep notes for a lot of Jira stories that I work on, and I typically use notepads.  So I'm wondering if I can make an interface with drag and drop that emulates that experience but makes storing and sync data between computers better.  Also is Trello what I'm looking for?",
-  "keywords": [],
-  "main": "src/index.js",
+  "version": "1.1.0",
+  "private": true,
+  "description": "Evernote-inspired markdown build notes for developer issues — drag-and-drop sections, local persistence, and JSON import/export.",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "start": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
   "dependencies": {
-    "@emotion/core": "10.0.28",
-    "@emotion/styled": "10.0.27",
-    "lodash": "4.17.19",
-    "react": "16.12.0",
-    "react-autosize-textarea": "7.0.0",
-    "react-beautiful-dnd": "13.0.0",
-    "react-dom": "16.12.0",
-    "react-icons": "3.10.0",
-    "react-markdown": "5.0.0",
-    "react-scripts": "3.0.1",
-    "uuid": "8.0.0"
+    "@emotion/react": "^11.14.0",
+    "@emotion/styled": "^11.14.1",
+    "@hello-pangea/dnd": "^18.0.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-icons": "^5.7.0",
+    "react-markdown": "^10.1.0",
+    "react-textarea-autosize": "^8.5.9",
+    "remark-gfm": "^4.0.1",
+    "uuid": "^14.0.3"
   },
   "devDependencies": {
-    "typescript": "3.8.3"
-  },
-  "scripts": {
-    "start": "react-scripts start",
-    "build": "react-scripts build",
-    "test": "react-scripts test --env=jsdom",
-    "eject": "react-scripts eject"
+    "@testing-library/jest-dom": "^8.0.0",
+    "@testing-library/react": "^16.3.3",
+    "@vitejs/plugin-react": "^6.3.1",
+    "jsdom": "^31.3.0",
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2"
   },
   "browserslist": [
     ">0.2%",

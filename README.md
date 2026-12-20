@@ -1,11 +1,29 @@
-# Dev Notes
+# Notes.Build
 
-===========
+Markdown build notes for developer issues — an Evernote-inspired notepad with drag-and-drop sections, local persistence, and JSON import/export.
 
-## [Demo](https://notes.build)
+**Demo:** [https://notes.build](https://notes.build)
 
-===========
+## Features
 
-An attempt to make an interface that can handle typical build notes that I've been making in evernote.
+- Issue tabs with reorderable sections (`Do Next`, `ToDo`, `Clean up`, …)
+- Editable markdown (GFM, including clickable task checkboxes)
+- Persistent browser storage (localStorage) with reset / sample restore
+- Download workspace as JSON; drag-and-drop a `.json` export onto the window to restore
+- Light and dark themes (preference persisted)
 
-This will test if markdown and drag and drop interfaces can be a better or equivalent tool than a free form text document in an editor like evernote. ... It may be hard to match the freedom of that type of workflow for capturing notes.
+## Local development
+
+```bash
+npm install
+npm run dev
+```
+
+```bash
+npm test
+npm run build
+```
+
+## Netlify
+
+`netlify.toml` builds with `npm run build` and publishes `dist`.

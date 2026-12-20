@@ -1,5 +1,9 @@
 {
-  "name": "@clamstew/notes.build",
-  "version": "0.0.2",
-  "manifest_version": "1.0.0"
+  "name": "Notes.Build",
+  "short_name": "notes.build",
+  "start_url": ".",
+  "display": "standalone",
+  "background_color": "#0e1114",
+  "theme_color": "#121417",
+  "description": "Markdown build notes for developer issues."
 }
