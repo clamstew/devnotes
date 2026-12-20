@@ -10,8 +10,10 @@ const AppWrapper = styled.div({
   fontFamily: "var(--nb-font)",
   maxWidth: 1020,
   margin: "0 auto",
-  paddingBottom: 32,
-  minHeight: "100vh"
+  paddingBottom: "calc(32px + env(safe-area-inset-bottom, 0px))",
+  minHeight: "100dvh",
+  width: "100%",
+  overflowX: "hidden"
 });
 
 const BodyWrapper = styled.div({
