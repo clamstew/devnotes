@@ -140,22 +140,87 @@ a {
 .nb-markdown ul.contains-task-list {
   list-style: none;
   padding-left: 0;
+  margin: 0.35rem 0;
 }
 
-.nb-markdown li.task-list-item {
+.nb-markdown li.task-list-item,
+.nb-markdown li.nb-checklist-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.15rem;
+  margin: 0.2rem 0;
+  padding: 0.1rem 0.15rem;
+  border-radius: var(--nb-radius-sm);
+  border: 1px solid transparent;
+  transition: background 120ms ease, border-color 120ms ease, opacity 120ms ease;
+}
+
+.nb-markdown li.nb-checklist-item--drop-target {
+  border-color: var(--nb-accent);
+  background: var(--nb-accent-soft);
+}
+
+.nb-markdown li.nb-checklist-item--dragging {
+  opacity: 0.45;
+}
+
+.nb-checklist-handle {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  margin: -0.2rem 0 0 -0.25rem;
+  padding: 0;
+  border: none;
+  border-radius: var(--nb-radius-sm);
+  background: transparent;
+  color: var(--nb-text-faint);
+  font-size: 14px;
+  letter-spacing: 1px;
+  line-height: 1;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.nb-checklist-handle:hover,
+.nb-checklist-handle:focus-visible {
+  color: var(--nb-text-muted);
+  background: var(--nb-surface-hover);
+  outline: none;
+}
+
+.nb-checklist-handle:active {
+  cursor: grabbing;
+}
+
+.nb-checklist-body {
   display: flex;
   align-items: flex-start;
   gap: 0.5rem;
-  margin: 0.25rem 0;
+  min-width: 0;
+  flex: 1;
+  padding-top: 0.55rem;
+  line-height: 1.45;
 }
 
-.nb-markdown li.task-list-item input[type="checkbox"] {
-  margin-top: 0.35rem;
-  width: 1rem;
-  height: 1rem;
+.nb-markdown li.task-list-item input[type="checkbox"],
+.nb-markdown .nb-checklist-body > input[type="checkbox"] {
+  margin: 0.2rem 0 0;
+  width: 1.05rem;
+  height: 1.05rem;
   accent-color: var(--nb-accent);
   cursor: pointer;
   flex-shrink: 0;
+}
+
+.nb-checklist-drop-active {
+  border-color: var(--nb-accent) !important;
+  color: var(--nb-text-muted) !important;
+  box-shadow: var(--nb-focus);
 }
 
 .nb-toast {

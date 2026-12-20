@@ -86,6 +86,27 @@ describe("useIssues reducer", () => {
     expect(secondDoNext.id).not.toBe(firstDoNext.id);
   });
 
+  it("updates multiple section markdown bodies atomically", () => {
+    const state = workspaceWithTwoIssues();
+    const issue = state.issues[0];
+    const [first, second] = issue.groups;
+
+    const next = reducer(state, {
+      type: "UPDATE_SECTIONS_MARKDOWN",
+      payload: {
+        issueId: issue.id,
+        updates: [
+          { sectionId: first.id, description: "- [ ] left" },
+          { sectionId: second.id, description: "- [x] right" }
+        ]
+      }
+    });
+
+    const groups = next.issues.find((entry) => entry.id === issue.id).groups;
+    expect(groups[0].description).toBe("- [ ] left");
+    expect(groups[1].description).toBe("- [x] right");
+  });
+
   it("reorders sections and issue tabs", () => {
     const state = workspaceWithTwoIssues();
     const issueId = state.activeIssueId;

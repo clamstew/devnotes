@@ -1,9 +1,17 @@
-import { useEffect, useRef, useState } from "react";
+import {
+  forwardRef,
+  useEffect,
+  useImperativeHandle,
+  useLayoutEffect,
+  useRef,
+  useState
+} from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import styled from "@emotion/styled";
 import TextareaAutosize from "react-textarea-autosize";
 import { toggleTaskCheckbox } from "./markdownUtils";
+import { useChecklistDrag } from "./checklistDragContext";
 
 const EditModeTextArea = styled(TextareaAutosize)({
   background: "var(--nb-input)",
@@ -49,11 +57,31 @@ const NoContentPrompt = styled.div({
   }
 });
 
-export function EditableMarkdownArea({
-  markdown,
-  onChange,
-  placeholder = "Click to add markdown text"
-}) {
+function isInteractiveTarget(target) {
+  return Boolean(
+    target?.closest?.('input[type="checkbox"], .nb-checklist-handle')
+  );
+}
+
+function countTaskItems(markdown) {
+  if (!markdown) return 0;
+  return (markdown.match(/^\s*(?:[-*+]|\d+\.)\s+\[[ xX]\]\s/gm) || []).length;
+}
+
+function listChecklistItems(root) {
+  if (!root) return [];
+  return Array.from(root.querySelectorAll("[data-checklist-item]"));
+}
+
+export const EditableMarkdownArea = forwardRef(function EditableMarkdownArea(
+  {
+    markdown,
+    onChange,
+    placeholder = "Click to add markdown text",
+    sectionId
+  },
+  ref
+) {
   const [viewMarkdownMode, setViewMarkdown] = useState(true);
   const [draft, setDraft] = useState(markdown ?? "");
   const textareaRef = useRef(null);
@@ -63,6 +91,7 @@ export function EditableMarkdownArea({
   const markdownRef = useRef(markdown);
   const onChangeRef = useRef(onChange);
   const skipNextBlurCommit = useRef(false);
+  const checklistDrag = useChecklistDrag();
 
   draftRef.current = draft;
   markdownRef.current = markdown;
@@ -72,13 +101,33 @@ export function EditableMarkdownArea({
     setDraft(markdown ?? "");
   }, [markdown]);
 
+  function focusTextareaAtEnd() {
+    const node = textareaRef.current;
+    if (!node) return;
+    const length = node.value.length;
+    node.focus();
+    node.setSelectionRange(length, length);
+    node.scrollTop = node.scrollHeight;
+    node.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }
+
   useEffect(() => {
     if (!viewMarkdownMode && textareaRef.current) {
-      textareaRef.current.focus();
-      const length = textareaRef.current.value.length;
-      textareaRef.current.setSelectionRange(length, length);
+      focusTextareaAtEnd();
     }
   }, [viewMarkdownMode]);
+
+  useImperativeHandle(ref, () => ({
+    enterEditMode(nextMarkdown) {
+      if (typeof nextMarkdown === "string") {
+        setDraft(nextMarkdown);
+      }
+      setViewMarkdown(false);
+      requestAnimationFrame(() => {
+        requestAnimationFrame(focusTextareaAtEnd);
+      });
+    }
+  }));
 
   // Commit draft before leaving edit mode on outside click.
   // A capture-phase mousedown that only toggles view mode would unmount the
@@ -106,6 +155,29 @@ export function EditableMarkdownArea({
     };
   }, [viewMarkdownMode]);
 
+  const dragState = checklistDrag?.dragState;
+
+  // Stamp stable DOM indices after paint. A render-time counter is unsafe under
+  // React StrictMode because custom `li` renderers can be invoked twice.
+  useLayoutEffect(() => {
+    const root = viewerRef.current;
+    if (!root || !viewMarkdownMode) return;
+
+    const items = listChecklistItems(root);
+    items.forEach((el, index) => {
+      el.setAttribute("data-task-index", String(index));
+      const isSource =
+        dragState?.fromSectionId === sectionId &&
+        dragState?.fromIndex === index;
+      const isOver =
+        dragState?.overSectionId === sectionId &&
+        dragState?.overIndex === index &&
+        !isSource;
+      el.classList.toggle("nb-checklist-item--dragging", Boolean(isSource));
+      el.classList.toggle("nb-checklist-item--drop-target", Boolean(isOver));
+    });
+  }, [markdown, dragState, sectionId, viewMarkdownMode]);
+
   function commitDraft(nextValue = draft) {
     if ((markdown ?? "") !== nextValue) {
       onChange?.(nextValue);
@@ -113,7 +185,7 @@ export function EditableMarkdownArea({
   }
 
   function enterEditMode(event) {
-    if (event?.target?.closest?.('input[type="checkbox"]')) {
+    if (isInteractiveTarget(event?.target)) {
       return;
     }
     setViewMarkdown(false);
@@ -132,24 +204,95 @@ export function EditableMarkdownArea({
     }
   }
 
+  function beginChecklistDrag(event) {
+    if (!checklistDrag || sectionId == null) return;
+    event.preventDefault();
+    event.stopPropagation();
+
+    const item = event.currentTarget.closest("[data-checklist-item]");
+    const root = viewerRef.current;
+    const taskIndex = listChecklistItems(root).indexOf(item);
+    if (taskIndex < 0) return;
+
+    const preview =
+      item?.querySelector(".nb-checklist-body")?.textContent?.trim() ||
+      "Checklist item";
+
+    checklistDrag.startDrag(sectionId, taskIndex, preview);
+  }
+
   if (viewMarkdownMode && (markdown === undefined || markdown === "")) {
     return (
-      <NoContentPrompt onClick={() => setViewMarkdown(false)}>
+      <NoContentPrompt
+        data-checklist-drop-zone=""
+        data-section-id={sectionId}
+        data-drop-index="0"
+        onClick={() => setViewMarkdown(false)}
+        className={
+          dragState?.overSectionId === sectionId
+            ? "nb-checklist-drop-active"
+            : undefined
+        }
+      >
         {placeholder}
       </NoContentPrompt>
     );
   }
 
   if (viewMarkdownMode) {
+    const taskCount = countTaskItems(markdown);
+
     return (
       <MarkdownViewerWrapper
         ref={viewerRef}
         className="nb-markdown"
         onClick={enterEditMode}
+        data-checklist-drop-zone=""
+        data-section-id={sectionId}
+        data-drop-index={String(taskCount)}
       >
         <ReactMarkdown
           remarkPlugins={[remarkGfm]}
           components={{
+            li: ({ children, className, ...props }) => {
+              const isTask = Boolean(
+                className && String(className).includes("task-list-item")
+              );
+
+              if (!isTask) {
+                return (
+                  <li className={className} {...props}>
+                    {children}
+                  </li>
+                );
+              }
+
+              return (
+                <li
+                  className={[className, "nb-checklist-item"]
+                    .filter(Boolean)
+                    .join(" ")}
+                  data-checklist-item=""
+                  data-section-id={sectionId}
+                  {...props}
+                >
+                  <button
+                    type="button"
+                    className="nb-checklist-handle"
+                    aria-label="Drag checklist item"
+                    title="Drag to reorder"
+                    onClick={(event) => event.stopPropagation()}
+                    onPointerDown={(event) => {
+                      if (event.button !== 0) return;
+                      beginChecklistDrag(event);
+                    }}
+                  >
+                    <span aria-hidden="true">⠿</span>
+                  </button>
+                  <span className="nb-checklist-body">{children}</span>
+                </li>
+              );
+            },
             input: ({ node, ...props }) => {
               if (props.type === "checkbox") {
                 return (
@@ -199,4 +342,4 @@ export function EditableMarkdownArea({
       />
     </div>
   );
-}
+});
