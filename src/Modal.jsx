@@ -45,15 +45,9 @@ const Actions = styled.div({
   flexWrap: "wrap"
 });
 
-export function Modal() {
-  const [modals, dispatch] = useModals();
+function ResetDataModal({ onClose }) {
   const [, issuesDispatch] = useIssues();
-
-  if (!modals.showRemoveDataModal) return null;
-
-  function close() {
-    dispatch({ type: "HIDE_REMOVE_DATA_MODAL" });
-  }
+  const [, dispatch] = useModals();
 
   function reset(withSampleData) {
     // Clear persisted data first; the provider will re-save the new workspace.
@@ -75,41 +69,126 @@ export function Modal() {
   }
 
   return (
+    <Backdrop onClick={onClose} role="presentation">
+      <ModalWrapper
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="reset-data-title"
+        onClick={(event) => event.stopPropagation()}
+      >
+        <h1 id="reset-data-title" style={{ marginTop: 0, fontSize: 22 }}>
+          <span role="img" aria-label="fire">
+            🔥
+          </span>{" "}
+          Reset local data
+        </h1>
+
+        <p style={{ color: "var(--nb-text-muted)", lineHeight: 1.5 }}>
+          Your notes live in this browser (localStorage). Resetting wipes the
+          saved workspace on this device. Export a JSON backup first if you
+          might want it later.
+        </p>
+
+        <Actions>
+          <Button text="Cancel" onClick={onClose} />
+          <Button
+            text="Blank slate"
+            variant="secondary"
+            onClick={() => reset(false)}
+          />
+          <DangerButton
+            text="Reset + sample data"
+            onClick={() => reset(true)}
+          />
+        </Actions>
+      </ModalWrapper>
+    </Backdrop>
+  );
+}
+
+function DeleteIssueModal({ issueId, title, onClose }) {
+  const [, issuesDispatch] = useIssues();
+  const [, dispatch] = useModals();
+
+  const displayTitle = (title || "").trim() || "Untitled";
+
+  function confirmDelete() {
+    issuesDispatch({
+      type: "REMOVE_ISSUE",
+      payload: { issueId }
+    });
+    dispatch({ type: "HIDE_DELETE_ISSUE_MODAL" });
+  }
+
+  return (
+    <Backdrop onClick={onClose} role="presentation">
+      <ModalWrapper
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="delete-issue-title"
+        onClick={(event) => event.stopPropagation()}
+      >
+        <h1 id="delete-issue-title" style={{ marginTop: 0, fontSize: 22 }}>
+          Delete &ldquo;{displayTitle}&rdquo;?
+        </h1>
+
+        <p style={{ color: "var(--nb-text-muted)", lineHeight: 1.5 }}>
+          This removes the tab and all of its notes from this browser. This
+          cannot be undone.
+        </p>
+
+        <Actions>
+          <Button text="Cancel" onClick={onClose} />
+          <DangerButton text="Delete" onClick={confirmDelete} />
+        </Actions>
+      </ModalWrapper>
+    </Backdrop>
+  );
+}
+
+export function Modal() {
+  const [modals, dispatch] = useModals();
+
+  const showReset = Boolean(modals.showRemoveDataModal);
+  const showDelete = Boolean(modals.deleteIssueModal);
+
+  useEffect(() => {
+    if (!showReset && !showDelete) return undefined;
+
+    function handleKeyDown(event) {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      if (showDelete) {
+        dispatch({ type: "HIDE_DELETE_ISSUE_MODAL" });
+      } else if (showReset) {
+        dispatch({ type: "HIDE_REMOVE_DATA_MODAL" });
+      }
+    }
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [showReset, showDelete, dispatch]);
+
+  if (!showReset && !showDelete) return null;
+
+  function closeReset() {
+    dispatch({ type: "HIDE_REMOVE_DATA_MODAL" });
+  }
+
+  function closeDelete() {
+    dispatch({ type: "HIDE_DELETE_ISSUE_MODAL" });
+  }
+
+  return (
     <GenericPortal>
-      <Backdrop onClick={close} role="presentation">
-        <ModalWrapper
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="reset-data-title"
-          onClick={(event) => event.stopPropagation()}
-        >
-          <h1 id="reset-data-title" style={{ marginTop: 0, fontSize: 22 }}>
-            <span role="img" aria-label="fire">
-              🔥
-            </span>{" "}
-            Reset local data
-          </h1>
-
-          <p style={{ color: "var(--nb-text-muted)", lineHeight: 1.5 }}>
-            Your notes live in this browser (localStorage). Resetting wipes the
-            saved workspace on this device. Export a JSON backup first if you
-            might want it later.
-          </p>
-
-          <Actions>
-            <Button text="Cancel" onClick={close} />
-            <Button
-              text="Blank slate"
-              variant="secondary"
-              onClick={() => reset(false)}
-            />
-            <DangerButton
-              text="Reset + sample data"
-              onClick={() => reset(true)}
-            />
-          </Actions>
-        </ModalWrapper>
-      </Backdrop>
+      {showDelete ? (
+        <DeleteIssueModal
+          issueId={modals.deleteIssueModal.issueId}
+          title={modals.deleteIssueModal.title}
+          onClose={closeDelete}
+        />
+      ) : null}
+      {showReset ? <ResetDataModal onClose={closeReset} /> : null}
     </GenericPortal>
   );
 }

@@ -107,6 +107,14 @@ export function isIssueShape(issue) {
   if (typeof issue.order !== "number") return false;
   if (typeof issue.summary !== "string") return false;
   if (!Array.isArray(issue.groups)) return false;
+  // Optional templateId keeps Classic / Agentic choice without breaking
+  // legacy localStorage / JSON exports that omit the field.
+  if (
+    issue.templateId !== undefined &&
+    typeof issue.templateId !== "string"
+  ) {
+    return false;
+  }
   return issue.groups.every(isSectionShape);
 }
 

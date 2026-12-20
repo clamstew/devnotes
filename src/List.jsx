@@ -1,10 +1,12 @@
 import { useCallback, useRef } from "react";
+import { flushSync } from "react-dom";
 import styled from "@emotion/styled";
 import { DragDropContext, Droppable, Draggable } from "@hello-pangea/dnd";
 import TextareaAutosize from "react-textarea-autosize";
 import { useIssues } from "./useIssues";
 import { SectionMarkdownEditor } from "./SectionMarkdownEditor";
 import { ChecklistDragProvider } from "./checklistDragContext";
+import { EmojiPicker } from "./EmojiPicker";
 import {
   appendChecklistItem,
   moveChecklistItem,
@@ -104,17 +106,20 @@ const SectionHeading = styled.h3({
   }
 });
 
-const SectionDragRegion = styled.span({
-  display: "inline-flex",
-  alignItems: "center",
-  gap: 10,
+const SectionTitleText = styled.span({
   minWidth: 0,
   flex: 1,
+  overflow: "hidden",
+  textOverflow: "ellipsis",
+  whiteSpace: "nowrap",
+  // Title also starts a section drag (same handle props as ⠿) so desktop
+  // users are not limited to the compact grip.
   cursor: "grab",
-  // Section DnD needs none so the drag library can take over.
   touchAction: "none",
   [COARSE_POINTER]: {
     minHeight: 44,
+    display: "inline-flex",
+    alignItems: "center",
     padding: "4px 0"
   }
 });
@@ -188,6 +193,20 @@ export function ListOfLists() {
           issueId: activeIssueId,
           sectionId,
           description
+        }
+      });
+    },
+    [activeIssueId, dispatch]
+  );
+
+  const updateSectionIcon = useCallback(
+    (sectionId, icon) => {
+      dispatch({
+        type: "UPDATE_SECTION_ICON",
+        payload: {
+          issueId: activeIssueId,
+          sectionId,
+          icon
         }
       });
     },
@@ -287,9 +306,27 @@ export function ListOfLists() {
     event.preventDefault();
     event.stopPropagation();
 
+    // Explicitly commit/close other open editors so a cross-section + tap
+    // does not depend solely on the outside-pointer race with layout shift.
+    // flushSync ensures the previous textarea unmounts before we open the next
+    // (critical on iOS touch where focus/layout races otherwise leave both open).
+    flushSync(() => {
+      Object.entries(editorRefs.current).forEach(([sectionId, editor]) => {
+        if (sectionId !== section.id) {
+          editor?.commitAndClose?.();
+        }
+      });
+    });
+
+    const editor = editorRefs.current[section.id];
+    if (editor?.appendChecklistItemAndFocus) {
+      editor.appendChecklistItemAndFocus();
+      return;
+    }
+
     const next = appendChecklistItem(section.description ?? "");
     updateSectionMarkdown(section.id, next);
-    editorRefs.current[section.id]?.enterEditMode(next);
+    editor?.enterEditMode(next);
   }
 
   return (
@@ -338,26 +375,45 @@ export function ListOfLists() {
                         $isDragging={snapshot.isDragging}
                       >
                         <SectionHeading>
-                          <SectionDragRegion
+                          {/*
+                            Emoji sits between ⠿ and the title but is NOT a
+                            drag-handle target, so taps never start a reorder.
+                            ⠿ and the title share the same dragHandleProps.
+                          */}
+                          <DragHandle
+                            aria-hidden="true"
                             {...dragProvided.dragHandleProps}
                           >
-                            <DragHandle aria-hidden="true">⠿</DragHandle>
-                            <span aria-hidden="true">{group.icon}</span>
-                            <span>{group.title}</span>
-                          </SectionDragRegion>
+                            ⠿
+                          </DragHandle>
+                          <EmojiPicker
+                            value={group.icon}
+                            aria-label={`Change emoji for ${group.title}`}
+                            onChange={(icon) =>
+                              updateSectionIcon(group.id, icon)
+                            }
+                          />
+                          <SectionTitleText
+                            {...dragProvided.dragHandleProps}
+                          >
+                            {group.title}
+                          </SectionTitleText>
                           <QuickAddChecklistButton
                             type="button"
+                            data-section-quick-add={group.id}
                             aria-label={`Add checklist item to ${group.title}`}
                             title="Add checklist item"
-                            onMouseDown={(event) => {
-                              // Keep section drag / title interactions from
-                              // stealing the click.
+                            onPointerDown={(event) => {
+                              if (event.button !== 0) return;
+                              // Handle on pointerdown (not click) so a
+                              // different section's open editor can close and
+                              // reflow without swallowing the gesture. Also
+                              // preventDefault keeps same-section editors
+                              // focused on mouse + iOS touch.
                               event.preventDefault();
                               event.stopPropagation();
+                              handleQuickAddChecklist(event, group);
                             }}
-                            onClick={(event) =>
-                              handleQuickAddChecklist(event, group)
-                            }
                           >
                             +
                           </QuickAddChecklistButton>
