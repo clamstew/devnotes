@@ -24,10 +24,10 @@ function memoryStorage(seed = {}) {
 }
 
 describe("editorMode persistence", () => {
-  it("defaults to Inline Blocks for the ergonomic preview", () => {
-    expect(DEFAULT_EDITOR_MODE).toBe(EDITOR_MODES.inline);
+  it("defaults to Live Markdown for the Round 2 preview", () => {
+    expect(DEFAULT_EDITOR_MODE).toBe(EDITOR_MODES.live);
     const adapter = createLocalStorageAdapter(memoryStorage());
-    expect(loadEditorMode(adapter)).toBe(EDITOR_MODES.inline);
+    expect(loadEditorMode(adapter)).toBe(EDITOR_MODES.live);
   });
 
   it("persists and restores a valid mode selection", () => {

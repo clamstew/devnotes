@@ -1,18 +1,13 @@
 import { createLocalStorageAdapter, STORAGE_KEYS } from "./storage";
 
 export const EDITOR_MODES = {
-  inline: "inline",
   live: "live",
+  inline: "inline",
   classic: "classic"
 };
 
+/** Round 2 order: Live first (Clay's preferred), then Inline, then Classic. */
 export const EDITOR_MODE_OPTIONS = [
-  {
-    id: EDITOR_MODES.inline,
-    label: "Inline Blocks",
-    shortLabel: "Inline",
-    description: "Apple Notes / Notion-style per-block editing"
-  },
   {
     id: EDITOR_MODES.live,
     label: "Live Markdown",
@@ -20,15 +15,21 @@ export const EDITOR_MODE_OPTIONS = [
     description: "Obsidian / Bear-style live rendered Markdown"
   },
   {
+    id: EDITOR_MODES.inline,
+    label: "Inline Blocks",
+    shortLabel: "Inline",
+    description: "Apple Notes / Notion-style per-block editing"
+  },
+  {
     id: EDITOR_MODES.classic,
     label: "Classic",
     shortLabel: "Classic",
-    description: "Current raw textarea ↔ rendered Markdown"
+    description: "Raw textarea ↔ rendered Markdown"
   }
 ];
 
-/** Preview default: Inline Blocks so Clay lands on the new ergonomics first. */
-export const DEFAULT_EDITOR_MODE = EDITOR_MODES.inline;
+/** Round 2 default: Live Markdown — smoothest overall on iPhone. */
+export const DEFAULT_EDITOR_MODE = EDITOR_MODES.live;
 
 export function isEditorMode(value) {
   return (

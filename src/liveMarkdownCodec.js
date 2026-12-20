@@ -4,7 +4,7 @@
  */
 
 const INLINE_TOKEN_RE =
-  /(\*\*[^*]+\*\*|\*[^*]+\*|`[^`]+`|\[[^\]]+\]\([^)]+\))/g;
+  /(\*\*[^*]+\*\*|~~[^~]+~~|\*[^*]+\*|`[^`]+`|\[[^\]]+\]\([^)]+\))/g;
 
 function escapeHtml(value) {
   return String(value ?? "")
@@ -27,6 +27,8 @@ function renderInline(text) {
     const token = match[0];
     if (token.startsWith("**")) {
       html += `<strong>${escapeHtml(token.slice(2, -2))}</strong>`;
+    } else if (token.startsWith("~~")) {
+      html += `<s>${escapeHtml(token.slice(2, -2))}</s>`;
     } else if (token.startsWith("*")) {
       html += `<em>${escapeHtml(token.slice(1, -1))}</em>`;
     } else if (token.startsWith("`")) {
@@ -61,6 +63,10 @@ function serializeInline(node) {
     case "em":
     case "i":
       return `*${children}*`;
+    case "s":
+    case "del":
+    case "strike":
+      return `~~${children}~~`;
     case "code":
       return `\`${children}\``;
     case "a": {
@@ -98,6 +104,33 @@ export function markdownToEditorHtml(markdown) {
       const level = heading[1].length;
       parts.push(`<h${level}>${renderInline(heading[2])}</h${level}>`);
       i += 1;
+      continue;
+    }
+
+    if (line.startsWith("```")) {
+      const lang = line.slice(3).trim();
+      i += 1;
+      const codeLines = [];
+      while (i < lines.length && !lines[i].startsWith("```")) {
+        codeLines.push(lines[i]);
+        i += 1;
+      }
+      if (i < lines.length) i += 1;
+      parts.push(
+        `<pre><code${lang ? ` class="language-${escapeHtml(lang)}"` : ""}>${escapeHtml(codeLines.join("\n"))}</code></pre>`
+      );
+      continue;
+    }
+
+    if (/^>\s?/.test(line)) {
+      const quoteLines = [];
+      while (i < lines.length && /^>\s?/.test(lines[i])) {
+        quoteLines.push(lines[i].replace(/^>\s?/, ""));
+        i += 1;
+      }
+      parts.push(
+        `<blockquote><p>${quoteLines.map(renderInline).join("<br>")}</p></blockquote>`
+      );
       continue;
     }
 
@@ -146,8 +179,11 @@ export function markdownToEditorHtml(markdown) {
       const current = lines[i];
       if (current.trim() === "") break;
       if (/^#{1,3}\s+/.test(current)) break;
+      if (current.startsWith("```")) break;
+      if (/^>\s?/.test(current)) break;
       if (/^\s*(?:[-*+]|\d+\.)\s+\[/.test(current)) break;
       if (/^\s*[-*+]\s+/.test(current)) break;
+      if (/^\s*\d+\.\s+/.test(current)) break;
       paraLines.push(current);
       i += 1;
     }
@@ -227,6 +263,21 @@ export function editorHtmlToMarkdown(html) {
 
     if (tag === "ul" || tag === "ol") {
       chunks.push(serializeList(node));
+      return;
+    }
+
+    if (tag === "blockquote") {
+      const body = Array.from(node.querySelectorAll("p"))
+        .map((p) =>
+          Array.from(p.childNodes).map(serializeInline).join("")
+        )
+        .join("\n");
+      chunks.push(
+        body
+          .split("\n")
+          .map((line) => `> ${line}`)
+          .join("\n")
+      );
       return;
     }
 

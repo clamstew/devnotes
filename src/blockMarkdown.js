@@ -3,8 +3,7 @@
  *
  * Parses GitHub-flavored Markdown into a flat list of editable blocks and
  * serializes those blocks back to standard Markdown. Round-trips are designed
- * to be lossless for the block types we support (headings, paragraphs,
- * checklist items, bullet items) plus blank-line spacing.
+ * to be lossless for the block types we support.
  */
 
 import { v4 as uuidv4 } from "uuid";
@@ -16,12 +15,17 @@ export const BLOCK_TYPES = {
   paragraph: "paragraph",
   checklist: "checklist",
   bullet: "bullet",
+  numbered: "numbered",
+  quote: "quote",
+  code: "code",
   blank: "blank"
 };
 
 const HEADING_RE = /^(#{1,3})\s+(.*)$/;
 const CHECKLIST_RE = /^(\s*)([-*+]|\d+\.)\s+\[([ xX])\](?:\s(.*))?$/;
 const BULLET_RE = /^(\s*)([-*+])\s+(.*)$/;
+const NUMBERED_RE = /^(\s*)(\d+)\.\s+(.*)$/;
+const QUOTE_RE = /^>\s?(.*)$/;
 
 /** Detect Markdown prefixes typed at the start of a line and convert the block. */
 export const PREFIX_TRANSFORMS = [
@@ -68,13 +72,37 @@ export const PREFIX_TRANSFORMS = [
     })
   },
   {
-    // Shorthand `[] ` without a leading dash — common on mobile.
     id: "checklistShorthand",
     test: (text) => /^\[\]\s/.test(text),
     apply: (text) => ({
       type: BLOCK_TYPES.checklist,
       checked: false,
       text: text.replace(/^\[\]\s/, "")
+    })
+  },
+  {
+    id: "quote",
+    test: (text) => /^>\s/.test(text),
+    apply: (text) => ({
+      type: BLOCK_TYPES.quote,
+      text: text.replace(/^>\s/, "")
+    })
+  },
+  {
+    id: "codeFence",
+    test: (text) => /^```/.test(text),
+    apply: (text) => ({
+      type: BLOCK_TYPES.code,
+      text: text.replace(/^```[^\n]*\n?/, "").replace(/\n?```$/, ""),
+      lang: (text.match(/^```(\S*)/) || [])[1] || ""
+    })
+  },
+  {
+    id: "numbered",
+    test: (text) => /^\d+\.\s/.test(text) && !/^\d+\.\s+\[/.test(text),
+    apply: (text) => ({
+      type: BLOCK_TYPES.numbered,
+      text: text.replace(/^\d+\.\s/, "")
     })
   },
   {
@@ -101,6 +129,9 @@ export function createBlock(partial = {}) {
   };
   if (type === BLOCK_TYPES.checklist) {
     block.checked = Boolean(partial.checked);
+  }
+  if (type === BLOCK_TYPES.code && partial.lang != null) {
+    block.lang = partial.lang;
   }
   return block;
 }
@@ -131,6 +162,19 @@ function parseLineToBlock(line) {
     });
   }
 
+  const quote = line.match(QUOTE_RE);
+  if (quote) {
+    return createBlock({ type: BLOCK_TYPES.quote, text: quote[1] ?? "" });
+  }
+
+  const numbered = line.match(NUMBERED_RE);
+  if (numbered) {
+    return createBlock({
+      type: BLOCK_TYPES.numbered,
+      text: numbered[3] ?? ""
+    });
+  }
+
   const bullet = line.match(BULLET_RE);
   if (bullet) {
     return createBlock({
@@ -143,8 +187,7 @@ function parseLineToBlock(line) {
 }
 
 /**
- * Parse markdown into editable blocks.
- * Trailing blank lines are preserved so round-trips stay stable.
+ * Parse markdown into editable blocks (fence-aware for fenced code).
  */
 export function parseMarkdownToBlocks(markdown) {
   const source = String(markdown ?? "");
@@ -152,7 +195,40 @@ export function parseMarkdownToBlocks(markdown) {
     return [createBlock({ type: BLOCK_TYPES.paragraph, text: "" })];
   }
 
-  return source.split("\n").map((line) => parseLineToBlock(line));
+  const lines = source.split("\n");
+  const blocks = [];
+  let i = 0;
+
+  while (i < lines.length) {
+    const line = lines[i];
+    if (line.startsWith("```")) {
+      const lang = line.slice(3).trim();
+      i += 1;
+      const codeLines = [];
+      while (i < lines.length && !lines[i].startsWith("```")) {
+        codeLines.push(lines[i]);
+        i += 1;
+      }
+      if (i < lines.length && lines[i].startsWith("```")) {
+        i += 1;
+      }
+      blocks.push(
+        createBlock({
+          type: BLOCK_TYPES.code,
+          text: codeLines.join("\n"),
+          lang
+        })
+      );
+      continue;
+    }
+
+    blocks.push(parseLineToBlock(line));
+    i += 1;
+  }
+
+  return blocks.length > 0
+    ? blocks
+    : [createBlock({ type: BLOCK_TYPES.paragraph, text: "" })];
 }
 
 function serializeBlock(block) {
@@ -169,6 +245,14 @@ function serializeBlock(block) {
     }
     case BLOCK_TYPES.bullet:
       return `- ${block.text ?? ""}`;
+    case BLOCK_TYPES.numbered:
+      return `1. ${block.text ?? ""}`;
+    case BLOCK_TYPES.quote:
+      return `> ${block.text ?? ""}`;
+    case BLOCK_TYPES.code: {
+      const lang = block.lang ?? "";
+      return `\`\`\`${lang}\n${block.text ?? ""}\n\`\`\``;
+    }
     case BLOCK_TYPES.blank:
       return "";
     case BLOCK_TYPES.paragraph:
@@ -211,7 +295,9 @@ export function applyMarkdownPrefix(text) {
 
 export function isListLikeBlock(block) {
   return (
-    block?.type === BLOCK_TYPES.checklist || block?.type === BLOCK_TYPES.bullet
+    block?.type === BLOCK_TYPES.checklist ||
+    block?.type === BLOCK_TYPES.bullet ||
+    block?.type === BLOCK_TYPES.numbered
   );
 }
 
@@ -220,6 +306,15 @@ export function isHeadingBlock(block) {
     block?.type === BLOCK_TYPES.heading1 ||
     block?.type === BLOCK_TYPES.heading2 ||
     block?.type === BLOCK_TYPES.heading3
+  );
+}
+
+export function isStructuredBlock(block) {
+  return (
+    isListLikeBlock(block) ||
+    isHeadingBlock(block) ||
+    block?.type === BLOCK_TYPES.quote ||
+    block?.type === BLOCK_TYPES.code
   );
 }
 

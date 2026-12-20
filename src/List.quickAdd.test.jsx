@@ -2,16 +2,21 @@ import { describe, expect, it, beforeEach } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { IssueDataProvider } from "./useIssues";
 import { ModalProvider } from "./useModals";
+import { EditorModeProvider } from "./editorModeContext";
+import { STORAGE_KEYS } from "./storage";
+import { EDITOR_MODES } from "./editorMode";
 import { ListOfLists } from "./List";
 import { createIssue, createSection } from "./sample-data";
 
 function renderList(workspace) {
   return render(
-    <IssueDataProvider initialState={workspace}>
-      <ModalProvider>
-        <ListOfLists />
-      </ModalProvider>
-    </IssueDataProvider>
+    <EditorModeProvider>
+      <IssueDataProvider initialState={workspace}>
+        <ModalProvider>
+          <ListOfLists />
+        </ModalProvider>
+      </IssueDataProvider>
+    </EditorModeProvider>
   );
 }
 
@@ -44,6 +49,8 @@ function workspaceWithTwoSections() {
 describe("ListOfLists quick-add checklist", () => {
   beforeEach(() => {
     window.localStorage.clear();
+    // Classic exposes the textarea contract these tests assert against.
+    window.localStorage.setItem(STORAGE_KEYS.editorMode, EDITOR_MODES.classic);
   });
 
   it("appends multiple checklist items while keeping the section editor open", () => {

@@ -268,6 +268,15 @@ export const EditableMarkdownArea = forwardRef(function EditableMarkdownArea(
         return;
       }
 
+      // Mode switcher commits via registerCommitter; skip the leave/focus
+      // suppression dance so Classic does not flicker on mode changes.
+      if (event.target?.closest?.("[data-editor-mode-switcher]")) {
+        skipNextBlurCommit.current = true;
+        commitIfNeeded();
+        leaveEditMode();
+        return;
+      }
+
       const otherQuickAdd = event.target?.closest?.(
         "[data-section-quick-add]"
       );

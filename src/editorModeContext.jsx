@@ -1,4 +1,11 @@
-import { createContext, useContext, useMemo, useState } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useMemo,
+  useRef,
+  useState
+} from "react";
 import {
   DEFAULT_EDITOR_MODE,
   isEditorMode,
@@ -8,22 +15,43 @@ import {
 
 const EditorModeContext = createContext({
   mode: DEFAULT_EDITOR_MODE,
-  setMode: () => {}
+  setMode: () => {},
+  registerCommitter: () => () => {}
 });
 
 export function EditorModeProvider({ children }) {
   const [mode, setModeState] = useState(() => loadEditorMode());
+  const committersRef = useRef(new Set());
+
+  const registerCommitter = useCallback((fn) => {
+    committersRef.current.add(fn);
+    return () => {
+      committersRef.current.delete(fn);
+    };
+  }, []);
+
+  const setMode = useCallback((nextMode) => {
+    if (!isEditorMode(nextMode)) return;
+    // Flush open editors before remounting a different mode so drafts are not
+    // lost and Classic does not fight a mid-edit unmount.
+    committersRef.current.forEach((commit) => {
+      try {
+        commit();
+      } catch {
+        // ignore individual committer failures
+      }
+    });
+    setModeState(nextMode);
+    saveEditorMode(nextMode);
+  }, []);
 
   const value = useMemo(
     () => ({
       mode,
-      setMode(nextMode) {
-        if (!isEditorMode(nextMode)) return;
-        setModeState(nextMode);
-        saveEditorMode(nextMode);
-      }
+      setMode,
+      registerCommitter
     }),
-    [mode]
+    [mode, setMode, registerCommitter]
   );
 
   return (

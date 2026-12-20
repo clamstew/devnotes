@@ -1,4 +1,4 @@
-import { Suspense, forwardRef, lazy } from "react";
+import { Suspense, forwardRef, lazy, useEffect, useRef } from "react";
 import styled from "@emotion/styled";
 import { EDITOR_MODES } from "./editorMode";
 import { useEditorMode } from "./editorModeContext";
@@ -19,26 +19,39 @@ const Fallback = styled.div({
 });
 
 /**
- * Routes a section body to Classic / Inline Blocks / Live Markdown editors
- * based on the persisted editor-mode preference.
+ * Routes a section body to Live / Inline / Classic editors and registers a
+ * committer so mode switches flush drafts before remounting.
  */
 export const SectionMarkdownEditor = forwardRef(function SectionMarkdownEditor(
   props,
   ref
 ) {
-  const { mode } = useEditorMode();
+  const { mode, registerCommitter } = useEditorMode();
+  const localRef = useRef(null);
+
+  function setRefs(node) {
+    localRef.current = node;
+    if (typeof ref === "function") ref(node);
+    else if (ref) ref.current = node;
+  }
+
+  useEffect(() => {
+    return registerCommitter(() => {
+      localRef.current?.commitAndClose?.();
+    });
+  }, [registerCommitter, mode]);
 
   if (mode === EDITOR_MODES.inline) {
-    return <InlineBlocksEditor ref={ref} {...props} />;
+    return <InlineBlocksEditor ref={setRefs} {...props} />;
   }
 
   if (mode === EDITOR_MODES.live) {
     return (
       <Suspense fallback={<Fallback>Loading live editor…</Fallback>}>
-        <LiveMarkdownEditor ref={ref} {...props} />
+        <LiveMarkdownEditor ref={setRefs} {...props} />
       </Suspense>
     );
   }
 
-  return <EditableMarkdownArea ref={ref} {...props} />;
+  return <EditableMarkdownArea ref={setRefs} {...props} />;
 });

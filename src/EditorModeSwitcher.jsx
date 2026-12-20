@@ -94,7 +94,11 @@ export function EditorModeSwitcher() {
   const { mode, setMode } = useEditorMode();
 
   return (
-    <Bar role="group" aria-label="Editor mode">
+    <Bar
+      role="group"
+      aria-label="Editor mode"
+      data-editor-mode-switcher=""
+    >
       <Label>Editor mode</Label>
       <PillGroup>
         {EDITOR_MODE_OPTIONS.map((option) => {
@@ -106,6 +110,12 @@ export function EditorModeSwitcher() {
               $active={active}
               aria-pressed={active}
               title={option.description}
+              onPointerDown={(event) => {
+                // Prevent Classic/Live editors from treating the switcher as a
+                // blur target that races with the mode remount.
+                if (event.button !== 0) return;
+                event.preventDefault();
+              }}
               onClick={() => setMode(option.id)}
             >
               <span className="nb-mode-label-full">{option.label}</span>
