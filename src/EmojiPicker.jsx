@@ -66,6 +66,9 @@ export const EMOJI_GROUPS = [
 
 const VIEWPORT_PAD = 10;
 const POPOVER_WIDTH = 320;
+/** Preferred popover height; actual height is capped by available viewport space. */
+const POPOVER_MAX_HEIGHT = 360;
+const GAP_FROM_ANCHOR = 8;
 
 /**
  * Filter curated emoji by a free-text query (emoji char or keyword).
@@ -112,46 +115,63 @@ function clamp(value, min, max) {
   return Math.min(Math.max(value, min), max);
 }
 
-function computePopoverPosition(anchorRect, popoverSize, metrics) {
-  const width = popoverSize.width || POPOVER_WIDTH;
-  const height = popoverSize.height || 360;
+/**
+ * Place the popover below the anchor when there is enough room; otherwise above.
+ * Never clamps over the trigger — height shrinks to available space instead.
+ * `maxHeight` is derived from viewport room only (not measured content height),
+ * so clearing a search filter can grow the popover again.
+ */
+export function computePopoverPosition(
+  anchorRect,
+  metrics,
+  {
+    width = POPOVER_WIDTH,
+    preferredMaxHeight = POPOVER_MAX_HEIGHT
+  } = {}
+) {
   const viewportWidth = metrics.width || window.innerWidth;
   const viewportHeight = metrics.height || window.innerHeight;
   const offsetLeft = metrics.offsetLeft || 0;
   const offsetTop = metrics.offsetTop || 0;
 
-  const spaceBelow = offsetTop + viewportHeight - anchorRect.bottom - VIEWPORT_PAD;
-  const spaceAbove = anchorRect.top - offsetTop - VIEWPORT_PAD;
-  const placeBelow = spaceBelow >= Math.min(height, 220) || spaceBelow >= spaceAbove;
+  const popoverWidth = Math.min(width, viewportWidth - VIEWPORT_PAD * 2);
+  const spaceBelow =
+    offsetTop + viewportHeight - anchorRect.bottom - VIEWPORT_PAD - GAP_FROM_ANCHOR;
+  const spaceAbove =
+    anchorRect.top - offsetTop - VIEWPORT_PAD - GAP_FROM_ANCHOR;
 
-  let top = placeBelow
-    ? anchorRect.bottom + 8
-    : anchorRect.top - height - 8;
+  const placeBelow =
+    spaceBelow >= Math.min(preferredMaxHeight, 220) || spaceBelow >= spaceAbove;
 
-  top = clamp(
-    top,
-    offsetTop + VIEWPORT_PAD,
-    offsetTop + viewportHeight - height - VIEWPORT_PAD
-  );
+  let top;
+  let maxHeight;
 
-  let left = anchorRect.left + anchorRect.width / 2 - width / 2;
+  if (placeBelow) {
+    top = anchorRect.bottom + GAP_FROM_ANCHOR;
+    maxHeight = Math.min(preferredMaxHeight, Math.max(160, spaceBelow));
+  } else {
+    maxHeight = Math.min(preferredMaxHeight, Math.max(160, spaceAbove));
+    top = anchorRect.top - GAP_FROM_ANCHOR - maxHeight;
+    // Keep within the top safe edge without sliding over the anchor.
+    if (top < offsetTop + VIEWPORT_PAD) {
+      top = offsetTop + VIEWPORT_PAD;
+      maxHeight = Math.max(160, anchorRect.top - GAP_FROM_ANCHOR - top);
+    }
+  }
+
+  let left = anchorRect.left + anchorRect.width / 2 - popoverWidth / 2;
   left = clamp(
     left,
     offsetLeft + VIEWPORT_PAD,
-    offsetLeft + viewportWidth - width - VIEWPORT_PAD
+    offsetLeft + viewportWidth - popoverWidth - VIEWPORT_PAD
   );
 
   return {
     top,
     left,
-    width: Math.min(width, viewportWidth - VIEWPORT_PAD * 2),
-    maxHeight: Math.min(
-      height,
-      viewportHeight - VIEWPORT_PAD * 2,
-      placeBelow
-        ? offsetTop + viewportHeight - top - VIEWPORT_PAD
-        : anchorRect.top - offsetTop - VIEWPORT_PAD
-    )
+    width: popoverWidth,
+    maxHeight,
+    placement: placeBelow ? "below" : "above"
   };
 }
 
@@ -405,37 +425,24 @@ export function EmojiPicker({
 
     function updatePosition() {
       const anchor = triggerRef.current?.getBoundingClientRect();
-      const popoverRect = popoverRef.current?.getBoundingClientRect();
       if (!anchor) return;
       const metrics = getVisualViewportMetrics(window);
-      setPosition(
-        computePopoverPosition(
-          anchor,
-          {
-            width: popoverRect?.width || POPOVER_WIDTH,
-            height: popoverRect?.height || 360
-          },
-          metrics
-        )
-      );
+      setPosition(computePopoverPosition(anchor, metrics));
     }
 
     updatePosition();
-    // Re-measure after first paint so maxHeight/width use real popover size.
-    const raf = requestAnimationFrame(updatePosition);
     window.addEventListener("resize", updatePosition);
     window.visualViewport?.addEventListener("resize", updatePosition);
     window.visualViewport?.addEventListener("scroll", updatePosition);
     window.addEventListener("scroll", updatePosition, true);
 
     return () => {
-      cancelAnimationFrame(raf);
       window.removeEventListener("resize", updatePosition);
       window.visualViewport?.removeEventListener("resize", updatePosition);
       window.visualViewport?.removeEventListener("scroll", updatePosition);
       window.removeEventListener("scroll", updatePosition, true);
     };
-  }, [open, filteredGroups.length, query]);
+  }, [open]);
 
   useEffect(() => {
     if (!open) return undefined;

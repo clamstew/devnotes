@@ -2,6 +2,7 @@ import { describe, expect, it, beforeEach, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import {
   EmojiPicker,
+  computePopoverPosition,
   extractSingleEmoji,
   filterEmojiGroups
 } from "./EmojiPicker";
@@ -27,6 +28,49 @@ describe("emoji catalog helpers", () => {
     expect(extractSingleEmoji("abc")).toBeNull();
     expect(extractSingleEmoji("🚀🎉")).toBeNull();
     expect(extractSingleEmoji("")).toBeNull();
+  });
+
+  it("places the popover below without covering the trigger", () => {
+    const anchor = { top: 100, bottom: 140, left: 40, width: 44, height: 40 };
+    const metrics = {
+      offsetTop: 0,
+      offsetLeft: 0,
+      width: 1280,
+      height: 800
+    };
+    const position = computePopoverPosition(anchor, metrics);
+    expect(position.placement).toBe("below");
+    expect(position.top).toBeGreaterThanOrEqual(anchor.bottom);
+    expect(position.top + position.maxHeight).toBeLessThanOrEqual(800);
+  });
+
+  it("places the popover above when there is little room below", () => {
+    const anchor = { top: 720, bottom: 760, left: 40, width: 44, height: 40 };
+    const metrics = {
+      offsetTop: 0,
+      offsetLeft: 0,
+      width: 1280,
+      height: 800
+    };
+    const position = computePopoverPosition(anchor, metrics);
+    expect(position.placement).toBe("above");
+    expect(position.top + position.maxHeight).toBeLessThanOrEqual(anchor.top);
+    expect(position.top).toBeGreaterThanOrEqual(0);
+  });
+
+  it("keeps maxHeight viewport-based so filtered content can grow again", () => {
+    const anchor = { top: 80, bottom: 120, left: 20, width: 44, height: 40 };
+    const metrics = {
+      offsetTop: 0,
+      offsetLeft: 0,
+      width: 393,
+      height: 852
+    };
+    const position = computePopoverPosition(anchor, metrics);
+    expect(position.maxHeight).toBeGreaterThanOrEqual(300);
+    expect(position.width).toBeLessThanOrEqual(393 - 20);
+    expect(position.left).toBeGreaterThanOrEqual(10);
+    expect(position.left + position.width).toBeLessThanOrEqual(393 - 10);
   });
 });
 
