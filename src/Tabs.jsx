@@ -1,8 +1,10 @@
+import { useRef, useState } from "react";
 import styled from "@emotion/styled";
 import { DragDropContext, Droppable, Draggable } from "@hello-pangea/dnd";
 import { IoMdCloseCircleOutline } from "react-icons/io";
 import { useIssues } from "./useIssues";
 import { useModals } from "./useModals";
+import { TemplatePicker } from "./TemplatePicker";
 import { COARSE_POINTER, coarseMinTapTarget } from "./mobileUi";
 
 const TabsWrapper = styled.div({
@@ -64,6 +66,12 @@ const IssueTabWrapper = styled.div((props) => ({
   }
 }));
 
+const AddIssueAnchor = styled.div({
+  position: "relative",
+  flexShrink: 0,
+  top: 1
+});
+
 const AddNewIssueButton = styled.button({
   border: "1px solid var(--nb-border)",
   borderBottom: "1px solid var(--nb-border)",
@@ -80,8 +88,6 @@ const AddNewIssueButton = styled.button({
   fontWeight: 700,
   fontSize: 18,
   lineHeight: 1,
-  position: "relative",
-  top: 1,
   flexShrink: 0,
   touchAction: "manipulation",
   ":hover": {
@@ -186,6 +192,8 @@ function IssueTab({ issueTabData, provided, isDragging }) {
 
 export function IssueTabs() {
   const [issuesState, dispatch] = useIssues();
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const addButtonRef = useRef(null);
 
   function onDragEnd(result) {
     if (!result.destination) return;
@@ -196,6 +204,14 @@ export function IssueTabs() {
         destinationIndex: result.destination.index
       }
     });
+  }
+
+  function handleSelectTemplate(templateId) {
+    dispatch({
+      type: "ADD_ISSUE",
+      payload: { templateId }
+    });
+    setPickerOpen(false);
   }
 
   return (
@@ -229,13 +245,24 @@ export function IssueTabs() {
         </Droppable>
       </DragDropContext>
 
-      <AddNewIssueButton
-        type="button"
-        aria-label="Add issue tab"
-        onClick={() => dispatch({ type: "ADD_ISSUE" })}
-      >
-        +
-      </AddNewIssueButton>
+      <AddIssueAnchor>
+        <AddNewIssueButton
+          ref={addButtonRef}
+          type="button"
+          aria-label="Add issue tab"
+          aria-haspopup="menu"
+          aria-expanded={pickerOpen}
+          onClick={() => setPickerOpen((open) => !open)}
+        >
+          +
+        </AddNewIssueButton>
+        <TemplatePicker
+          open={pickerOpen}
+          anchorRef={addButtonRef}
+          onClose={() => setPickerOpen(false)}
+          onSelect={handleSelectTemplate}
+        />
+      </AddIssueAnchor>
     </TabsWrapper>
   );
 }
