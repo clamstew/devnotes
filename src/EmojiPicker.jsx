@@ -140,8 +140,13 @@ export function computePopoverPosition(
   const spaceAbove =
     anchorRect.top - offsetTop - VIEWPORT_PAD - GAP_FROM_ANCHOR;
 
+  // Prefer the side that can fit the full preferred height. When both (or
+  // neither) can, pick the side with more room so mid-page anchors do not get
+  // a squeezed "below" popover while ample space sits above.
+  const fitsBelow = spaceBelow >= preferredMaxHeight;
+  const fitsAbove = spaceAbove >= preferredMaxHeight;
   const placeBelow =
-    spaceBelow >= Math.min(preferredMaxHeight, 220) || spaceBelow >= spaceAbove;
+    fitsBelow === fitsAbove ? spaceBelow >= spaceAbove : fitsBelow;
 
   let top;
   let maxHeight;

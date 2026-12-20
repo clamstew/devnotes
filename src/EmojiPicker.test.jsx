@@ -58,6 +58,21 @@ describe("emoji catalog helpers", () => {
     expect(position.top).toBeGreaterThanOrEqual(0);
   });
 
+  it("prefers above when below would squeeze but above fits full height", () => {
+    // Mirrors a mid-list section (~Clean up) on a 1280×800 desktop.
+    const anchor = { top: 520, bottom: 548, left: 47, width: 44, height: 28 };
+    const metrics = {
+      offsetTop: 0,
+      offsetLeft: 0,
+      width: 1280,
+      height: 800
+    };
+    const position = computePopoverPosition(anchor, metrics);
+    expect(position.placement).toBe("above");
+    expect(position.maxHeight).toBe(360);
+    expect(position.top + position.maxHeight).toBeLessThanOrEqual(anchor.top);
+  });
+
   it("keeps maxHeight viewport-based so filtered content can grow again", () => {
     const anchor = { top: 80, bottom: 120, left: 20, width: 44, height: 40 };
     const metrics = {
