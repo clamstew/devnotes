@@ -9,7 +9,8 @@
 
 export const STORAGE_KEYS = {
   workspace: "notes.build.workspace.v1",
-  theme: "notes.build.theme"
+  theme: "notes.build.theme",
+  editorMode: "notes.build.editorMode"
 };
 
 export function createLocalStorageAdapter(storage = globalThis.localStorage) {

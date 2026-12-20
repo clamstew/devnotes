@@ -333,6 +333,27 @@ a {
   }
 }
 
+/* Editor mode switcher: full labels on desktop, short on phone. */
+.nb-mode-label-short {
+  display: none;
+}
+
+@media (max-width: 720px) {
+  .nb-mode-label-full {
+    display: none;
+  }
+
+  .nb-mode-label-short {
+    display: inline;
+  }
+}
+
+/* Inline / live editors: never show a heavy focus ring on block fields. */
+.nb-inline-blocks textarea:focus,
+.nb-live-markdown .ProseMirror:focus {
+  outline: none;
+}
+
 /* Touch-first ergonomics: keep desktop density, enlarge hit areas on phone. */
 @media (pointer: coarse), (max-width: 720px) {
   .nb-checklist-handle {

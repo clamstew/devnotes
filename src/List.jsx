@@ -3,7 +3,7 @@ import styled from "@emotion/styled";
 import { DragDropContext, Droppable, Draggable } from "@hello-pangea/dnd";
 import TextareaAutosize from "react-textarea-autosize";
 import { useIssues } from "./useIssues";
-import { EditableMarkdownArea } from "./EditableMarkdownArea";
+import { SectionMarkdownEditor } from "./SectionMarkdownEditor";
 import { ChecklistDragProvider } from "./checklistDragContext";
 import {
   appendChecklistItem,
@@ -362,7 +362,7 @@ export function ListOfLists() {
                             +
                           </QuickAddChecklistButton>
                         </SectionHeading>
-                        <EditableMarkdownArea
+                        <SectionMarkdownEditor
                           ref={(node) => {
                             if (node) {
                               editorRefs.current[group.id] = node;

@@ -2,6 +2,7 @@ import styled from "@emotion/styled";
 import { IssueTabs } from "./Tabs";
 import { ListOfLists } from "./List";
 import { Header } from "./Header";
+import { EditorModeSwitcher } from "./EditorModeSwitcher";
 import { QuickAddListSections } from "./QuickAddSections";
 import { Modal, Toast } from "./Modal";
 import { DropImport } from "./DropImport";
@@ -30,6 +31,7 @@ export default function App() {
       <Header />
 
       <BodyWrapper>
+        <EditorModeSwitcher />
         <IssueTabs />
         <ListOfLists />
         <div style={{ margin: "0 10px" }}>
