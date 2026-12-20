@@ -2,6 +2,7 @@ import React, { useReducer, useContext } from "react";
 
 export const initialState = {
   showRemoveDataModal: false,
+  deleteIssueModal: null,
   toast: null
 };
 
@@ -12,6 +13,18 @@ export function reducer(state, action) {
 
     case "HIDE_REMOVE_DATA_MODAL":
       return { ...state, showRemoveDataModal: false };
+
+    case "SHOW_DELETE_ISSUE_MODAL":
+      return {
+        ...state,
+        deleteIssueModal: {
+          issueId: action.payload.issueId,
+          title: action.payload.title ?? ""
+        }
+      };
+
+    case "HIDE_DELETE_ISSUE_MODAL":
+      return { ...state, deleteIssueModal: null };
 
     case "SHOW_TOAST":
       return {

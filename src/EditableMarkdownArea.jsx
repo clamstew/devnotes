@@ -10,7 +10,7 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import styled from "@emotion/styled";
 import TextareaAutosize from "react-textarea-autosize";
-import { toggleTaskCheckbox } from "./markdownUtils";
+import { appendChecklistItem, toggleTaskCheckbox } from "./markdownUtils";
 import { useChecklistDrag } from "./checklistDragContext";
 import {
   COARSE_POINTER,
@@ -112,12 +112,22 @@ export const EditableMarkdownArea = forwardRef(function EditableMarkdownArea(
   const draftRef = useRef(draft);
   const markdownRef = useRef(markdown);
   const onChangeRef = useRef(onChange);
+  const viewMarkdownModeRef = useRef(viewMarkdownMode);
+  const sectionIdRef = useRef(sectionId);
   const skipNextBlurCommit = useRef(false);
+  // Absorb the trailing touch click / blur that follows a quick-add gesture
+  // after another section's editor closes and the layout shifts.
+  const suppressOutsideCloseUntilRef = useRef(0);
+  // Prevent the synthesized click (often on the previous section's markdown
+  // after layout shift) from immediately re-entering edit mode.
+  const suppressEnterEditUntilRef = useRef(0);
   const checklistDrag = useChecklistDrag();
 
   draftRef.current = draft;
   markdownRef.current = markdown;
   onChangeRef.current = onChange;
+  viewMarkdownModeRef.current = viewMarkdownMode;
+  sectionIdRef.current = sectionId;
 
   useEffect(() => {
     setDraft(markdown ?? "");
@@ -160,6 +170,18 @@ export const EditableMarkdownArea = forwardRef(function EditableMarkdownArea(
     };
   }, [viewMarkdownMode]);
 
+  function armOutsideCloseSuppression() {
+    // Long enough to cover iOS/Playwright touch click synthesis after layout shift.
+    suppressOutsideCloseUntilRef.current = performance.now() + 500;
+  }
+
+  function leaveEditMode() {
+    suppressOutsideCloseUntilRef.current = 0;
+    suppressEnterEditUntilRef.current = performance.now() + 500;
+    setViewMarkdown(true);
+    window.setTimeout(() => restoreViewportAfterKeyboard(), 50);
+  }
+
   useImperativeHandle(ref, () => ({
     enterEditMode(nextMarkdown) {
       if (typeof nextMarkdown === "string") {
@@ -169,6 +191,38 @@ export const EditableMarkdownArea = forwardRef(function EditableMarkdownArea(
       requestAnimationFrame(() => {
         requestAnimationFrame(focusTextareaAtEnd);
       });
+    },
+    /**
+     * Append a checklist line using the live draft when already editing, so
+     * repeated + taps do not drop typed text or close the editor.
+     */
+    appendChecklistItemAndFocus() {
+      const base = viewMarkdownModeRef.current
+        ? (markdownRef.current ?? "")
+        : draftRef.current;
+      const next = appendChecklistItem(base);
+      setDraft(next);
+      if ((markdownRef.current ?? "") !== next) {
+        onChangeRef.current?.(next);
+      }
+      armOutsideCloseSuppression();
+      setViewMarkdown(false);
+      requestAnimationFrame(() => {
+        requestAnimationFrame(focusTextareaAtEnd);
+      });
+    },
+    commitAndClose() {
+      if (viewMarkdownModeRef.current) return false;
+      const value = draftRef.current;
+      if ((markdownRef.current ?? "") !== value) {
+        onChangeRef.current?.(value);
+      }
+      skipNextBlurCommit.current = true;
+      leaveEditMode();
+      return true;
+    },
+    isEditing() {
+      return !viewMarkdownModeRef.current;
     }
   }));
 
@@ -184,13 +238,45 @@ export const EditableMarkdownArea = forwardRef(function EditableMarkdownArea(
       }
     }
 
+    function isSameSectionQuickAdd(target) {
+      const quickAdd =
+        target?.closest?.("[data-section-quick-add]") ||
+        (target?.parentElement?.closest?.("[data-section-quick-add]") ?? null);
+      if (!quickAdd) return false;
+      return (
+        quickAdd.getAttribute("data-section-quick-add") ===
+        String(sectionIdRef.current ?? "")
+      );
+    }
+
     function handlePointerDown(event) {
+      // Same-section + must keep the editor open so it can append in place.
+      if (isSameSectionQuickAdd(event.target)) {
+        return;
+      }
+
+      const otherQuickAdd = event.target?.closest?.(
+        "[data-section-quick-add]"
+      );
+      const isOtherSectionQuickAdd = Boolean(
+        otherQuickAdd &&
+          otherQuickAdd.getAttribute("data-section-quick-add") !==
+            String(sectionIdRef.current ?? "")
+      );
+
+      // Suppression only absorbs ghost taps after opening — never blocks
+      // closing when the user taps a different section's +.
+      if (
+        !isOtherSectionQuickAdd &&
+        performance.now() < suppressOutsideCloseUntilRef.current
+      ) {
+        return;
+      }
+
       if (editorRef.current && !editorRef.current.contains(event.target)) {
         skipNextBlurCommit.current = true;
         commitIfNeeded();
-        setViewMarkdown(true);
-        // Defer until after keyboard dismissal settles.
-        window.setTimeout(() => restoreViewportAfterKeyboard(), 50);
+        leaveEditMode();
       }
     }
 
@@ -230,7 +316,17 @@ export const EditableMarkdownArea = forwardRef(function EditableMarkdownArea(
   }
 
   function enterEditMode(event) {
+    if (performance.now() < suppressEnterEditUntilRef.current) {
+      return;
+    }
     if (isInteractiveTarget(event?.target)) {
+      return;
+    }
+    setViewMarkdown(false);
+  }
+
+  function enterEditModeFromEmptyPrompt() {
+    if (performance.now() < suppressEnterEditUntilRef.current) {
       return;
     }
     setViewMarkdown(false);
@@ -272,7 +368,7 @@ export const EditableMarkdownArea = forwardRef(function EditableMarkdownArea(
         data-checklist-drop-zone=""
         data-section-id={sectionId}
         data-drop-index="0"
-        onClick={() => setViewMarkdown(false)}
+        onClick={enterEditModeFromEmptyPrompt}
         className={
           dragState?.overSectionId === sectionId
             ? "nb-checklist-drop-active"
@@ -384,9 +480,24 @@ export const EditableMarkdownArea = forwardRef(function EditableMarkdownArea(
             window.setTimeout(() => restoreViewportAfterKeyboard(), 50);
             return;
           }
+          if (performance.now() < suppressOutsideCloseUntilRef.current) {
+            // iOS/touch often blurs before the pointerdown that switches
+            // sections. Defer reclaiming focus so a cross-section + can close
+            // us first; only refocus if we are still editing afterward.
+            window.setTimeout(() => {
+              if (viewMarkdownModeRef.current) return;
+              if (
+                performance.now() < suppressOutsideCloseUntilRef.current &&
+                textareaRef.current &&
+                document.activeElement !== textareaRef.current
+              ) {
+                focusTextareaAtEnd();
+              }
+            }, 0);
+            return;
+          }
           commitDraft();
-          setViewMarkdown(true);
-          window.setTimeout(() => restoreViewportAfterKeyboard(), 50);
+          leaveEditMode();
         }}
       />
     </div>

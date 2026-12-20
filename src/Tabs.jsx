@@ -2,6 +2,7 @@ import styled from "@emotion/styled";
 import { DragDropContext, Droppable, Draggable } from "@hello-pangea/dnd";
 import { IoMdCloseCircleOutline } from "react-icons/io";
 import { useIssues } from "./useIssues";
+import { useModals } from "./useModals";
 import { COARSE_POINTER, coarseMinTapTarget } from "./mobileUi";
 
 const TabsWrapper = styled.div({
@@ -131,6 +132,7 @@ const CloseTabButton = styled.button({
 
 function IssueTab({ issueTabData, provided, isDragging }) {
   const [issuesState, dispatch] = useIssues();
+  const [, modalDispatch] = useModals();
   const isActive = issueTabData.id === issuesState.activeIssueId;
 
   const length = 16;
@@ -141,9 +143,12 @@ function IssueTab({ issueTabData, provided, isDragging }) {
   function closeTab(event) {
     event.preventDefault();
     event.stopPropagation();
-    dispatch({
-      type: "REMOVE_ISSUE",
-      payload: { issueId: issueTabData.id }
+    modalDispatch({
+      type: "SHOW_DELETE_ISSUE_MODAL",
+      payload: {
+        issueId: issueTabData.id,
+        title: issueTabData.title
+      }
     });
   }
 
