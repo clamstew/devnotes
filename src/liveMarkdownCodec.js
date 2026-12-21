@@ -309,11 +309,3 @@ export function editorHtmlToMarkdown(html) {
   return chunks.join("\n\n").replace(/\n{3,}/g, "\n\n").trimEnd();
 }
 
-/**
- * Append an unchecked checklist item in Live editor HTML terms by working on Markdown.
- */
-export function appendChecklistItemMarkdown(markdown) {
-  const text = markdown ?? "";
-  if (text.trim() === "") return "- [ ] ";
-  return `${text.replace(/\n+$/, "")}\n- [ ] `;
-}

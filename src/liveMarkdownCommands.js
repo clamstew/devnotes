@@ -24,8 +24,8 @@ export function applyLiveToolbarAction(editor, action) {
       if (previous) {
         return editor.chain().focus().unsetLink().run();
       }
-      // Mirror Classic: insert a link shell and leave the URL selected via
-      // TipTap's setLink with a placeholder href the user can overwrite.
+      // Insert a link shell and leave the URL selected via TipTap's setLink
+      // with a placeholder href the user can overwrite.
       const { from, to, empty } = editor.state.selection;
       if (empty) {
         return editor

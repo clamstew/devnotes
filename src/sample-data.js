@@ -64,13 +64,13 @@ export function createSampleIssues() {
           description: [
             "## Editable markdown",
             "",
-            "Try the **Editor mode** switcher above — Inline Blocks, Live Markdown, or Classic.",
+            "Write **bold**, *italic*, and checklists in place.",
             "",
-            "- [ ] Feel inline checklist editing on iPhone",
+            "- [ ] Feel checklist editing on iPhone",
             "- [ ] Drag this item with the ⠿ handle",
             "- [x] Confirm headings stay heading-sized while editing",
             "",
-            "A calm paragraph for eye-tracking across modes."
+            "A calm paragraph that stays put while you edit."
           ].join("\n")
         }),
         createSection({ title: "ToDo", icon: "🔴" }),

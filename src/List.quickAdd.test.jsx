@@ -1,22 +1,17 @@
 import { describe, expect, it, beforeEach } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { IssueDataProvider } from "./useIssues";
 import { ModalProvider } from "./useModals";
-import { EditorModeProvider } from "./editorModeContext";
-import { STORAGE_KEYS } from "./storage";
-import { EDITOR_MODES } from "./editorMode";
 import { ListOfLists } from "./List";
 import { createIssue, createSection } from "./sample-data";
 
 function renderList(workspace) {
   return render(
-    <EditorModeProvider>
-      <IssueDataProvider initialState={workspace}>
-        <ModalProvider>
-          <ListOfLists />
-        </ModalProvider>
-      </IssueDataProvider>
-    </EditorModeProvider>
+    <IssueDataProvider initialState={workspace}>
+      <ModalProvider>
+        <ListOfLists />
+      </ModalProvider>
+    </IssueDataProvider>
   );
 }
 
@@ -46,61 +41,68 @@ function workspaceWithTwoSections() {
   };
 }
 
+function checklistItemsInSection(sectionId) {
+  return document.querySelectorAll(
+    `[data-section-id="${sectionId}"][data-checklist-item]`
+  );
+}
+
 describe("ListOfLists quick-add checklist", () => {
   beforeEach(() => {
     window.localStorage.clear();
-    // Classic exposes the textarea contract these tests assert against.
-    window.localStorage.setItem(STORAGE_KEYS.editorMode, EDITOR_MODES.classic);
   });
 
-  it("appends multiple checklist items while keeping the section editor open", () => {
+  it("appends multiple checklist items on repeated + taps in Live Markdown", async () => {
     renderList(workspaceWithTwoSections());
+
+    await waitFor(() => {
+      expect(checklistItemsInSection("section-a")).toHaveLength(1);
+    });
 
     const addDoNext = screen.getByRole("button", {
       name: "Add checklist item to Do Next"
     });
 
     fireEvent.pointerDown(addDoNext);
-
-    let editor = screen.getByLabelText("Edit markdown");
-    expect(editor).toHaveValue("- [ ] alpha\n- [ ] ");
-
-    fireEvent.change(editor, {
-      target: { value: "- [ ] alpha\n- [ ] typed here" }
+    await waitFor(() => {
+      expect(checklistItemsInSection("section-a")).toHaveLength(2);
     });
 
     fireEvent.pointerDown(addDoNext);
+    await waitFor(() => {
+      expect(checklistItemsInSection("section-a")).toHaveLength(3);
+    });
 
-    editor = screen.getByLabelText("Edit markdown");
-    expect(editor).toHaveValue("- [ ] alpha\n- [ ] typed here\n- [ ] ");
-    expect(document.activeElement).toBe(editor);
-    expect(editor.selectionStart).toBe(editor.value.length);
+    expect(screen.getAllByLabelText("Live markdown editor").length).toBeGreaterThanOrEqual(
+      1
+    );
   });
 
-  it("saves the open section and opens another when + is tapped on a different section", () => {
+  it("appends into another section when + is tapped there", async () => {
     renderList(workspaceWithTwoSections());
 
-    const addDoNext = screen.getByRole("button", {
-      name: "Add checklist item to Do Next"
-    });
-    const addToDo = screen.getByRole("button", {
-      name: "Add checklist item to ToDo"
+    await waitFor(() => {
+      expect(checklistItemsInSection("section-a")).toHaveLength(1);
+      expect(checklistItemsInSection("section-b")).toHaveLength(1);
     });
 
-    fireEvent.pointerDown(addDoNext);
-
-    const editorA = screen.getByLabelText("Edit markdown");
-    fireEvent.change(editorA, {
-      target: { value: "- [ ] alpha\n- [ ] draft A" }
+    fireEvent.pointerDown(
+      screen.getByRole("button", { name: "Add checklist item to Do Next" })
+    );
+    await waitFor(() => {
+      expect(checklistItemsInSection("section-a")).toHaveLength(2);
     });
 
-    fireEvent.pointerDown(addToDo);
+    fireEvent.pointerDown(
+      screen.getByRole("button", { name: "Add checklist item to ToDo" })
+    );
+    await waitFor(() => {
+      expect(checklistItemsInSection("section-b")).toHaveLength(2);
+    });
 
-    const editors = screen.getAllByLabelText("Edit markdown");
-    expect(editors).toHaveLength(1);
-    expect(editors[0]).toHaveValue("- [ ] beta\n- [ ] ");
-
-    // Section A should have persisted its draft in view mode.
-    expect(screen.getByText("draft A")).toBeInTheDocument();
+    // Do Next keeps its items when focus moves to ToDo.
+    expect(checklistItemsInSection("section-a").length).toBeGreaterThanOrEqual(
+      2
+    );
   });
 });
