@@ -1,12 +1,17 @@
-import { useCallback, useRef } from "react";
+import { Suspense, lazy, useCallback, useRef } from "react";
 import { flushSync } from "react-dom";
 import styled from "@emotion/styled";
 import { DragDropContext, Droppable, Draggable } from "@hello-pangea/dnd";
 import TextareaAutosize from "react-textarea-autosize";
 import { useIssues } from "./useIssues";
-import { EditableMarkdownArea } from "./EditableMarkdownArea";
 import { ChecklistDragProvider } from "./checklistDragContext";
 import { EmojiPicker } from "./EmojiPicker";
+
+const LiveMarkdownEditor = lazy(() =>
+  import("./LiveMarkdownEditor").then((mod) => ({
+    default: mod.LiveMarkdownEditor
+  }))
+);
 import {
   appendChecklistItem,
   moveChecklistItem,
@@ -418,20 +423,35 @@ export function ListOfLists() {
                             +
                           </QuickAddChecklistButton>
                         </SectionHeading>
-                        <EditableMarkdownArea
-                          ref={(node) => {
-                            if (node) {
-                              editorRefs.current[group.id] = node;
-                            } else {
-                              delete editorRefs.current[group.id];
-                            }
-                          }}
-                          sectionId={group.id}
-                          markdown={group.description}
-                          onChange={(description) => {
-                            updateSectionMarkdown(group.id, description);
-                          }}
-                        />
+                        <Suspense
+                          fallback={
+                            <div
+                              style={{
+                                minHeight: 28,
+                                color: "var(--nb-text-faint)",
+                                fontSize: 13,
+                                padding: "0.35rem 0.15rem"
+                              }}
+                            >
+                              Loading editor…
+                            </div>
+                          }
+                        >
+                          <LiveMarkdownEditor
+                            ref={(node) => {
+                              if (node) {
+                                editorRefs.current[group.id] = node;
+                              } else {
+                                delete editorRefs.current[group.id];
+                              }
+                            }}
+                            sectionId={group.id}
+                            markdown={group.description}
+                            onChange={(description) => {
+                              updateSectionMarkdown(group.id, description);
+                            }}
+                          />
+                        </Suspense>
                         {idx < activeIssue.groups.length - 1 ? (
                           <Divider />
                         ) : null}

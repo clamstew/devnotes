@@ -333,6 +333,11 @@ a {
   }
 }
 
+/* Live Markdown: never show a heavy focus ring on the ProseMirror surface. */
+.nb-live-markdown .ProseMirror:focus {
+  outline: none;
+}
+
 /* Touch-first ergonomics: keep desktop density, enlarge hit areas on phone. */
 @media (pointer: coarse), (max-width: 720px) {
   .nb-checklist-handle {

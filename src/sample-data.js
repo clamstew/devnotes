@@ -61,7 +61,17 @@ export function createSampleIssues() {
         createSection({
           title: "Do Next",
           icon: "🔴",
-          description: "## Editable markdown \n**Yay!**"
+          description: [
+            "## Editable markdown",
+            "",
+            "Write **bold**, *italic*, and checklists in place.",
+            "",
+            "- [ ] Feel checklist editing on iPhone",
+            "- [ ] Drag this item with the ⠿ handle",
+            "- [x] Confirm headings stay heading-sized while editing",
+            "",
+            "A calm paragraph that stays put while you edit."
+          ].join("\n")
         }),
         createSection({ title: "ToDo", icon: "🔴" }),
         createSection({ title: "Clean up", icon: "⚠️" }),
